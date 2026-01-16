@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical AI Fairness Auditor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #8b5cf6;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --dark-bg: #1e293b;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .upload-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 3rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 2rem;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .file-upload-wrapper {
+            position: relative;
+            border: 3px dashed var(--primary-color);
+            border-radius: 15px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8fafc;
+        }
+
+        .file-upload-wrapper:hover {
+            border-color: var(--secondary-color);
+            background: #f1f5f9;
+            transform: translateY(-2px);
+        }
+
+        .file-upload-icon {
+            font-size: 4rem;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+        }
+
+        .file-info {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #dbeafe;
+            border-radius: 10px;
+        }
+
+        .results-section {
+            display: none;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .metric-card h3 {
+            color: var(--primary-color);
+            margin-bottom: 1.5rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 0.5rem 1.5rem;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .risk-badge.high { background: #fee2e2; color: var(--danger-color); }
+        .risk-badge.moderate { background: #fef3c7; color: var(--warning-color); }
+        .risk-badge.low { background: #d1fae5; color: var(--success-color); }
+
+        .metric-table table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .metric-table th {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 1rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+        }
+
+        .metric-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .metric-table tr:hover {
+            background: #f9fafb;
+        }
+
+        .analysis-box {
+            background: #f8fafc;
+            border-left: 4px solid var(--primary-color);
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border-radius: 8px;
+        }
+
+        .analysis-box.warning {
+            background: #fef3c7;
+            border-left-color: var(--warning-color);
+        }
+
+        .analysis-box.danger {
+            background: #fee2e2;
+            border-left-color: var(--danger-color);
+        }
+
+        .analysis-box.success {
+            background: #d1fae5;
+            border-left-color: var(--success-color);
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 3rem;
+        }
+
+        .spinner {
+            border: 5px solid #f3f4f6;
+            border-top: 5px solid var(--primary-color);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border: none;
+            padding: 1rem 3rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+        }
+
+        .data-table {
+            font-size: 0.9rem;
+        }
+
+        .data-table td {
+            padding: 0.5rem;
+        }
+
+        .section-divider {
+            border-top: 2px solid #e5e7eb;
+            margin: 2rem 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="header">
+            <h1><i class="fas fa-heartbeat"></i> Medical AI Fairness Auditor</h1>
+            <p>Contextualized fairness analysis for medical ML models</p>
+        </div>
+
+        <div class="upload-card">
+            <h2 class="mb-4"><i class="fas fa-upload"></i> Upload Your Data</h2>
+
+            <div class="file-upload-wrapper" id="dropZone">
+                <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                <h4>Drag & Drop CSV File Here</h4>
+                <p class="text-muted">or click to browse</p>
+                <input type="file" id="csvFile" accept=".csv" style="display: none;">
+            </div>
+
+            <div class="file-info" id="fileInfo">
+                <i class="fas fa-file-csv text-primary"></i>
+                <strong id="fileName"></strong>
+                <span id="fileSize" class="text-muted"></span>
+            </div>
+
+            <div class="mt-4">
+                <label class="form-label fw-bold">Protected Attribute Column Name</label>
+                <input type="text" class="form-control form-control-lg" id="protectedAttr"
+                       placeholder="e.g., race, gender, age_group" value="race">
+            </div>
+
+            <div class="alert alert-info mt-4">
+                <strong>Required CSV Columns:</strong> y_true, y_pred, y_prob, [protected_attribute]
+            </div>
+
+            <button class="btn btn-primary btn-lg w-100 mt-4" id="analyzeBtn" disabled>
+                <i class="fas fa-chart-line"></i> Run Fairness Audit
+            </button>
+        </div>
+
+        <div class="loading-spinner" id="loadingSpinner">
+            <div class="spinner"></div>
+            <h4>Analyzing fairness metrics...</h4>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <!-- Risk Assessment -->
+            <div class="metric-card">
+                <h3><i class="fas fa-exclamation-triangle"></i> Overall Fairness Risk</h3>
+                <div class="text-center py-4">
+                    <div class="risk-badge" id="riskBadge">Loading...</div>
+                    <h2 class="mt-3 metric-value" id="riskScore">--</h2>
+                    <p class="text-muted">Maximum Disparity Across All Metrics (L∞ Norm)</p>
+                </div>
+            </div>
+
+            <!-- Group Performance -->
+            <div class="metric-card">
+                <h3><i class="fas fa-table"></i> Group-Wise Performance</h3>
+                <div class="metric-table" id="groupMetricsTable"></div>
+                <div class="chart-container mt-4 text-center">
+                    <img id="groupPerfChart" src="" alt="Group Performance" style="max-width: 100%; border-radius: 10px;">
+                </div>
+            </div>
+
+            <!-- Error Pattern Analysis -->
+            <div class="metric-card">
+                <h3><i class="fas fa-exclamation-circle"></i> Error Pattern Analysis</h3>
+                <p class="text-muted">Understanding where and how the model fails for each group</p>
+                <div id="errorPatterns"></div>
+            </div>
+
+            <!-- Calibration Analysis -->
+            <div class="metric-card">
+                <h3><i class="fas fa-crosshairs"></i> Calibration Analysis</h3>
+                <p class="text-muted">How well predicted probabilities match actual outcomes</p>
+                <div id="calibrationAnalysis"></div>
+            </div>
+
+            <!-- Score Distribution -->
+            <div class="metric-card">
+                <h3><i class="fas fa-chart-area"></i> Score Distribution Disparity (Kolmogorov-Smirnov)</h3>
+                <p class="text-muted">Measures if groups receive systematically different probability scores</p>
+                <div id="scoreDistribution"></div>
+            </div>
+
+            <!-- Threshold Sensitivity -->
+            <div class="metric-card">
+                <h3><i class="fas fa-sliders-h"></i> Threshold Sensitivity Analysis</h3>
+                <p class="text-muted">How fairness metrics change with different decision thresholds</p>
+                <div id="thresholdAnalysis"></div>
+            </div>
+
+            <!-- Pareto Analysis -->
+            <div class="metric-card">
+                <h3><i class="fas fa-project-diagram"></i> Pareto Optimality</h3>
+                <p class="text-muted">Which groups are systematically disadvantaged across multiple objectives</p>
+                <div id="paretoAnalysis"></div>
+            </div>
+
+            <!-- Disparity Summary -->
+            <div class="metric-card">
+                <h3><i class="fas fa-balance-scale"></i> Disparity Gap Summary</h3>
+                <div id="disparityGaps"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedFile = null;
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('csvFile');
+        const fileInfo = document.getElementById('fileInfo');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => e.preventDefault());
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.csv')) {
+                alert('Please upload a CSV file');
+                return;
+            }
+            selectedFile = file;
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = ` (${(file.size / 1024).toFixed(2)} KB)`;
+            fileInfo.style.display = 'block';
+            analyzeBtn.disabled = false;
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('protected_attribute', document.getElementById('protectedAttr').value);
+
+            document.getElementById('loadingSpinner').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+
+            try {
+                const response = await fetch('/audit', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayResults(data);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                document.getElementById('loadingSpinner').style.display = 'none';
+            }
+        });
+
+        function displayResults(data) {
+            const report = data.report;
+
+            // Risk assessment
+            const riskBadge = document.getElementById('riskBadge');
+            riskBadge.textContent = `${report.risk_assessment.level} RISK`;
+            riskBadge.className = `risk-badge ${report.risk_assessment.level.toLowerCase()}`;
+            document.getElementById('riskScore').textContent = report.risk_assessment.score.toFixed(4);
+
+            // Group metrics
+            displayGroupMetrics(report.group_metrics);
+            document.getElementById('groupPerfChart').src = 'data:image/png;base64,' + report.visualizations.group_performance;
+
+            // Error patterns
+            displayErrorPatterns(report.error_pattern_analysis);
+
+            // Calibration
+            displayCalibration(report.calibration_analysis);
+
+            // Score distribution
+            displayScoreDistribution(report.score_distribution);
+
+            // Threshold sensitivity
+            displayThresholdSensitivity(report.threshold_sensitivity_analysis, report.threshold_volatility);
+
+            // Pareto
+            displayPareto(report.pareto_analysis);
+
+            // Disparity gaps
+            displayDisparityGaps(report.disparity_gaps);
+
+            document.getElementById('resultsSection').style.display = 'block';
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function displayGroupMetrics(metrics) {
+            const groups = Object.keys(metrics.n);
+            let html = '<div class="table-responsive"><table class="table table-hover metric-table"><thead><tr><th>Group</th>';
+
+            const displayMetrics = ['n', 'prevalence', 'accuracy', 'recall_tpr', 'fpr', 'fnr', 'precision', 'auc', 'brier'];
+            const metricLabels = {
+                'n': 'N', 'prevalence': 'Prevalence', 'accuracy': 'Accuracy',
+                'recall_tpr': 'TPR', 'fpr': 'FPR', 'fnr': 'FNR',
+                'precision': 'Precision', 'auc': 'AUC', 'brier': 'Brier'
+            };
+
+            displayMetrics.forEach(m => {
+                html += `<th>${metricLabels[m]}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            groups.forEach(group => {
+                html += `<tr><td><strong>${group}</strong></td>`;
+                displayMetrics.forEach(metric => {
+                    const value = metrics[metric][group];
+                    html += `<td>${typeof value === 'number' ? value.toFixed(4) : value}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+            document.getElementById('groupMetricsTable').innerHTML = html;
+        }
+
+        function displayErrorPatterns(patterns) {
+            let html = '';
+            for (const [group, analysis] of Object.entries(patterns)) {
+                const errorClass = analysis.fn_rate > 0.15 || analysis.fp_rate > 0.15 ? 'warning' : '';
+                html += `
+                    <div class="analysis-box ${errorClass}">
+                        <h5><strong>Group: ${group}</strong></h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p><strong>Total Errors:</strong> ${analysis.total_errors}
+                                   (${analysis.false_negatives} FN, ${analysis.false_positives} FP)</p>
+                                <p><strong>Error Bias:</strong> ${analysis.error_bias}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <p><strong>FN Rate:</strong> ${(analysis.fn_rate * 100).toFixed(1)}%</p>
+                                <p><strong>FP Rate:</strong> ${(analysis.fp_rate * 100).toFixed(1)}%</p>
+                            </div>
+                        </div>
+                        ${analysis.fn_concern ? `<div class="alert alert-warning mt-2 mb-0"><strong>⚠️ ${analysis.fn_concern}</strong></div>` : ''}
+                        ${analysis.fp_concern ? `<div class="alert alert-warning mt-2 mb-0"><strong>⚠️ ${analysis.fp_concern}</strong></div>` : ''}
+                    </div>
+                `;
+            }
+            document.getElementById('errorPatterns').innerHTML = html;
+        }
+
+        function displayCalibration(cal) {
+            let html = `
+                <div class="analysis-box">
+                    <h5>Overall Calibration Quality</h5>
+                    <p><strong>Brier Score Range:</strong> ${cal.overall.brier_range}</p>
+                    <p><strong>Calibration Gap:</strong> ${cal.overall.calibration_gap.toFixed(4)}</p>
+                    <p>${cal.overall.interpretation}</p>
+                </div>
+            `;
+
+            html += '<h5 class="mt-4">Group-Specific Calibration</h5>';
+            for (const [group, analysis] of Object.entries(cal)) {
+                if (group === 'overall') continue;
+
+                const diffAbs = Math.abs(analysis.calibration_difference);
+                const boxClass = diffAbs > 0.1 ? 'warning' : diffAbs > 0.05 ? '' : 'success';
+
+                html += `
+                    <div class="analysis-box ${boxClass}">
+                        <h6><strong>Group: ${group}</strong></h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p><strong>Brier Score:</strong> ${analysis.brier_score.toFixed(4)}</p>
+                                <p><strong>Mean Predicted:</strong> ${analysis.mean_predicted_prob.toFixed(4)}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <p><strong>Actual Prevalence:</strong> ${analysis.actual_prevalence.toFixed(4)}</p>
+                                <p><strong>Difference:</strong> ${analysis.calibration_difference.toFixed(4)}</p>
+                            </div>
+                        </div>
+                        <p class="mb-0"><em>${analysis.interpretation}</em></p>
+                    </div>
+                `;
+            }
+            document.getElementById('calibrationAnalysis').innerHTML = html;
+        }
+
+        function displayScoreDistribution(ks) {
+            let html = `
+                <div class="analysis-box">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Maximum KS Distance:</strong> <span class="metric-value">${ks.max_ks_distance.toFixed(4)}</span></p>
+                            <p><strong>Mean KS Distance:</strong> ${ks.mean_ks_distance.toFixed(4)}</p>
+                        </div>
+                        <div class="col-md-6">
+                            ${ks.max_ks_distance > 0.15
+                                ? '<p class="text-danger"><strong>⚠️ Significant distribution difference detected</strong></p><p>Groups receive systematically different probability scores. This indicates upstream bias in features or model internals, not just threshold effects.</p>'
+                                : '<p class="text-success"><strong>✓ Distributions relatively aligned</strong></p><p>Score differences between groups are modest, suggesting disparity is primarily threshold-driven.</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            html += '<h5 class="mt-4">Pairwise Group Comparisons</h5>';
+            html += '<div class="table-responsive"><table class="table table-sm data-table"><thead><tr><th>Group 1</th><th>Group 2</th><th>KS Statistic</th><th>P-value</th></tr></thead><tbody>';
+
+            ks.pairwise_comparisons.forEach(comp => {
+                const rowClass = comp.ks_statistic > 0.15 ? 'table-warning' : '';
+                html += `<tr class="${rowClass}">
+                    <td>${comp.group1}</td>
+                    <td>${comp.group2}</td>
+                    <td>${comp.ks_statistic.toFixed(4)}</td>
+                    <td>${comp.p_value.toFixed(4)}</td>
+                </tr>`;
+            });
+
+            html += '</tbody></table></div>';
+            document.getElementById('scoreDistribution').innerHTML = html;
+        }
+
+        function displayThresholdSensitivity(analysis, volatility) {
+            let html = `
+                <div class="analysis-box">
+                    <h5>Volatility Metrics</h5>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <p><strong>TPR Volatility (std):</strong> ${analysis.tpr_volatility.toFixed(4)}</p>
+                        </div>
+                        <div class="col-md-4">
+                            <p><strong>FPR Volatility (std):</strong> ${analysis.fpr_volatility.toFixed(4)}</p>
+                        </div>
+                        <div class="col-md-4">
+                            <p><strong>Most Stable:</strong> ${analysis.most_stable_metric}</p>
+                        </div>
+                    </div>
+                    <p><strong>Analysis:</strong> ${analysis.interpretation}</p>
+                </div>
+            `;
+
+            html += '<h5 class="mt-4">Threshold Sweep Results</h5>';
+            html += '<div class="table-responsive"><table class="table table-sm data-table"><thead><tr><th>Threshold</th><th>TPR Gap</th><th>FPR Gap</th><th>DP Gap</th><th>Accuracy Gap</th></tr></thead><tbody>';
+
+            volatility.forEach(row => {
+                html += `<tr>
+                    <td><strong>${row.threshold.toFixed(2)}</strong></td>
+                    <td>${row['TPR Gap'].toFixed(4)}</td>
+                    <td>${row['FPR Gap'].toFixed(4)}</td>
+                    <td>${row['DP Gap'].toFixed(4)}</td>
+                    <td>${row['Accuracy Gap'].toFixed(4)}</td>
+                </tr>`;
+            });
+
+            html += '</tbody></table></div>';
+            document.getElementById('thresholdAnalysis').innerHTML = html;
+        }
+
+        function displayPareto(pareto) {
+            let html = `
+                <div class="analysis-box success">
+                    <h5>Pareto-Optimal Groups</h5>
+                    <p><strong>${pareto.pareto_optimal.join(', ')}</strong></p>
+                    <p>These groups achieve competitive performance across objectives (accuracy, TPR, FPR, calibration).</p>
+                </div>
+            `;
+
+            if (pareto.dominated.length > 0) {
+                html += `
+                    <div class="analysis-box danger">
+                        <h5>Pareto-Dominated Groups</h5>
+                        <p><strong>${pareto.dominated.join(', ')}</strong></p>
+                        <p><strong>⚠️ Critical Issue:</strong> These groups perform strictly worse than others across ALL evaluated objectives. This represents structural disadvantage, not acceptable metric tradeoffs. Priority intervention required.</p>
+                    </div>
+                `;
+            }
+
+            document.getElementById('paretoAnalysis').innerHTML = html;
+        }
+
+        function displayDisparityGaps(gaps) {
+            let html = '<table class="table table-striped"><thead><tr><th>Metric</th><th>Gap</th><th>Interpretation</th></tr></thead><tbody>';
+
+            for (const [metric, value] of Object.entries(gaps)) {
+                let interpretation = '';
+                let rowClass = '';
+
+                if (value > 0.2) {
+                    interpretation = 'High disparity - immediate attention required';
+                    rowClass = 'table-danger';
+                } else if (value > 0.1) {
+                    interpretation = 'Moderate disparity - intervention recommended';
+                    rowClass = 'table-warning';
+                } else {
+                    interpretation = 'Low disparity - monitor';
+                }
+
+                html += `<tr class="${rowClass}">
+                    <td><strong>${metric}</strong></td>
+                    <td>${value.toFixed(4)}</td>
+                    <td>${interpretation}</td>
+                </tr>`;
+            }
+
+            html += '</tbody></table>';
+            document.getElementById('disparityGaps').innerHTML = html;
+        }
+    </script>
+</body>
+</html>
