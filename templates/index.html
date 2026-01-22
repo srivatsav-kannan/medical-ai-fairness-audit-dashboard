@@ -240,7 +240,7 @@
 <body>
     <div class="main-container">
         <div class="header">
-            <h1><i class="fas fa-heartbeat"></i> Medical AI Fairness Auditor</h1>
+            <h1><i class="fas fa-heartbeat"></i> Medical AI Fairness Audit System</h1>
             <p>Contextualized fairness analysis for medical ML models</p>
         </div>
 
@@ -294,8 +294,21 @@
             <!-- Group Performance -->
             <div class="metric-card">
                 <h3><i class="fas fa-table"></i> Group-Wise Performance</h3>
+                <div class="alert alert-info">
+                    <strong><i class="fas fa-star"></i> Reference Group: <span id="referenceGroupLabel"></span></strong>
+                    <p class="mb-0 mt-2">The reference group (shown in gold in visualizations) represents the baseline for comparisons. Other groups are compared against this group to identify disparities.</p>
+                </div>
+
                 <div class="metric-table" id="groupMetricsTable"></div>
+
+                <!-- Metric Definitions Always Visible -->
+                <div class="mt-4">
+                    <h5>Metric Definitions <small class="text-muted">(Following G4: Domain Knowledge Support)</small></h5>
+                    <div id="metricDefinitions" class="row"></div>
+                </div>
+
                 <div class="chart-container mt-4 text-center">
+                    <p class="text-muted"><small>Gold bars = Reference group | Green = Better than reference | Red = Worse than reference | Dashed lines = Ideal values</small></p>
                     <img id="groupPerfChart" src="" alt="Group Performance" style="max-width: 100%; border-radius: 10px;">
                 </div>
             </div>
@@ -406,18 +419,24 @@
         function displayResults(data) {
             const report = data.report;
 
+            // Display reference group prominently (G1, G2)
+            document.getElementById('referenceGroupLabel').textContent = report.reference_group;
+
             // Risk assessment
             const riskBadge = document.getElementById('riskBadge');
             riskBadge.textContent = `${report.risk_assessment.level} RISK`;
             riskBadge.className = `risk-badge ${report.risk_assessment.level.toLowerCase()}`;
             document.getElementById('riskScore').textContent = report.risk_assessment.score.toFixed(4);
 
-            // Group metrics
-            displayGroupMetrics(report.group_metrics);
+            // Group metrics with reference group highlighted
+            displayGroupMetrics(report.group_metrics, report.reference_group);
             document.getElementById('groupPerfChart').src = 'data:image/png;base64,' + report.visualizations.group_performance;
 
+            // Display metric definitions (G4)
+            displayMetricDefinitions(report.metric_definitions);
+
             // Error patterns
-            displayErrorPatterns(report.error_pattern_analysis);
+            displayErrorPatterns(report.error_pattern_analysis, report.reference_group);
 
             // Calibration
             displayCalibration(report.calibration_analysis);
@@ -431,14 +450,14 @@
             // Pareto
             displayPareto(report.pareto_analysis);
 
-            // Disparity gaps
+            // Disparity gaps with fairness thresholds (G3)
             displayDisparityGaps(report.disparity_gaps);
 
             document.getElementById('resultsSection').style.display = 'block';
             document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
         }
 
-        function displayGroupMetrics(metrics) {
+        function displayGroupMetrics(metrics, referenceGroup) {
             const groups = Object.keys(metrics.n);
             let html = '<div class="table-responsive"><table class="table table-hover metric-table"><thead><tr><th>Group</th>';
 
@@ -455,7 +474,11 @@
             html += '</tr></thead><tbody>';
 
             groups.forEach(group => {
-                html += `<tr><td><strong>${group}</strong></td>`;
+                // Highlight reference group (G2)
+                const rowStyle = group === referenceGroup ? 'background: #fff9e6; font-weight: bold;' : '';
+                const groupLabel = group === referenceGroup ? `${group} <span class="badge bg-warning text-dark">REF</span>` : group;
+
+                html += `<tr style="${rowStyle}"><td>${groupLabel}</td>`;
                 displayMetrics.forEach(metric => {
                     const value = metrics[metric][group];
                     html += `<td>${typeof value === 'number' ? value.toFixed(4) : value}</td>`;
@@ -464,10 +487,35 @@
             });
 
             html += '</tbody></table></div>';
+            html += '<p class="text-muted mt-2"><small><i class="fas fa-info-circle"></i> <strong>G1 Guideline:</strong> Groups are clearly identified in every visualization. Reference group is highlighted in gold/yellow.</small></p>';
             document.getElementById('groupMetricsTable').innerHTML = html;
         }
 
-        function displayErrorPatterns(patterns) {
+        function displayMetricDefinitions(definitions) {
+            let html = '';
+            const keyMetrics = ['TPR (Recall)', 'FPR', 'FNR', 'Accuracy', 'Brier Score', 'Demographic Parity'];
+
+            keyMetrics.forEach(metric => {
+                if (definitions[metric]) {
+                    const def = definitions[metric];
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="analysis-box">
+                                <h6><strong>${metric}</strong></h6>
+                                <p><strong>Formula:</strong> <code>${def.formula}</code></p>
+                                <p><strong>Meaning:</strong> ${def.meaning}</p>
+                                <p><strong>Ideal Value:</strong> ${def.ideal}</p>
+                                ${def.medical_context ? `<p class="text-muted"><em>${def.medical_context}</em></p>` : ''}
+                                ${def.fairness_note ? `<p class="text-info"><strong>Fairness:</strong> ${def.fairness_note}</p>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            document.getElementById('metricDefinitions').innerHTML = html;
+        }
+
+        function displayErrorPatterns(patterns, referenceGroup) {
             let html = '';
             for (const [group, analysis] of Object.entries(patterns)) {
                 const errorClass = analysis.fn_rate > 0.15 || analysis.fp_rate > 0.15 ? 'warning' : '';

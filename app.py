@@ -264,26 +264,51 @@ class EnhancedFairnessAuditor:
 
         return " ".join(insights)
 
-    def generate_visualizations(self):
-        """Generate only the most critical visualization"""
+    def generate_visualizations(self, reference_group):
+        """Generate visualization with clear reference group marking"""
         visualizations = {}
 
-        # Just group performance comparison
         df = self.audit_table()
         fig, axes = plt.subplots(2, 2, figsize=(14, 10))
 
         metrics = ['accuracy', 'recall_tpr', 'fpr', 'fnr']
         titles = ['Accuracy by Group', 'True Positive Rate (Recall)',
                   'False Positive Rate', 'False Negative Rate']
+        ideal_values = [1.0, 1.0, 0.0, 0.0]  # Ideal values for each metric
 
-        for idx, (metric, title) in enumerate(zip(metrics, titles)):
+        for idx, (metric, title, ideal) in enumerate(zip(metrics, titles, ideal_values)):
             ax = axes[idx // 2, idx % 2]
-            df[metric].plot(kind='bar', ax=ax, color='steelblue')
+
+            # Color code: reference group in gold, others in blue/red based on comparison
+            colors = []
+            for group in df.index:
+                if str(group) == reference_group:
+                    colors.append('#FFD700')  # Gold for reference
+                elif df.loc[group, metric] < df.loc[reference_group, metric] and metric in ['fpr', 'fnr']:
+                    colors.append('#2ecc71')  # Green - better (lower is better)
+                elif df.loc[group, metric] > df.loc[reference_group, metric] and metric in ['accuracy', 'recall_tpr']:
+                    colors.append('#2ecc71')  # Green - better (higher is better)
+                else:
+                    colors.append('#e74c3c')  # Red - worse
+
+            bars = ax.bar(range(len(df)), df[metric], color=colors, alpha=0.7, edgecolor='black', linewidth=1.5)
+
+            # Add ideal value line
+            ax.axhline(y=ideal, color='green', linestyle='--', linewidth=2, alpha=0.5, label=f'Ideal ({ideal})')
+
+            # Add reference group indicator
+            ref_idx = list(df.index).index(reference_group)
+            ax.annotate('Reference', xy=(ref_idx, df.loc[reference_group, metric]),
+                        xytext=(ref_idx, df.loc[reference_group, metric] + 0.05),
+                        ha='center', fontweight='bold', fontsize=9)
+
             ax.set_title(title, fontsize=12, fontweight='bold')
             ax.set_ylabel(metric.replace('_', ' ').title())
             ax.set_xlabel('Group')
+            ax.set_xticks(range(len(df)))
+            ax.set_xticklabels(df.index, rotation=45, ha='right')
             ax.grid(axis='y', alpha=0.3)
-            ax.tick_params(axis='x', rotation=45)
+            ax.legend(loc='best', fontsize=8)
 
         plt.tight_layout()
         visualizations['group_performance'] = self._fig_to_base64(fig)
@@ -300,9 +325,74 @@ class EnhancedFairnessAuditor:
         buf.close()
         return img_base64
 
+    def _get_metric_definitions(self):
+        """Provide clear metric definitions following G4"""
+        return {
+            "TPR (Recall)": {
+                "formula": "TP / (TP + FN)",
+                "meaning": "Of all actual positive cases, what proportion did the model correctly identify?",
+                "ideal": "1.0 (higher is better)",
+                "medical_context": "In medical diagnosis: catching all patients who actually have the condition"
+            },
+            "FPR": {
+                "formula": "FP / (FP + TN)",
+                "meaning": "Of all actual negative cases, what proportion did the model incorrectly flag as positive?",
+                "ideal": "0.0 (lower is better)",
+                "medical_context": "In medical diagnosis: incorrectly diagnosing healthy patients as sick"
+            },
+            "FNR": {
+                "formula": "FN / (FN + TP)",
+                "meaning": "Of all actual positive cases, what proportion did the model miss?",
+                "ideal": "0.0 (lower is better)",
+                "medical_context": "In medical diagnosis: missing patients who actually have the condition (most dangerous error)"
+            },
+            "Accuracy": {
+                "formula": "(TP + TN) / Total",
+                "meaning": "Overall proportion of correct predictions",
+                "ideal": "1.0 (higher is better)",
+                "medical_context": "Overall diagnostic correctness, but can be misleading with imbalanced data"
+            },
+            "Precision (PPV)": {
+                "formula": "TP / (TP + FP)",
+                "meaning": "Of all positive predictions, what proportion were actually correct?",
+                "ideal": "1.0 (higher is better)",
+                "medical_context": "When model says 'disease present', how often is it right?"
+            },
+            "Brier Score": {
+                "formula": "Mean of (predicted_prob - actual)²",
+                "meaning": "Measures calibration quality - how well predicted probabilities match reality",
+                "ideal": "0.0 (lower is better)",
+                "medical_context": "If model predicts 70% disease probability, does disease occur 70% of the time?"
+            },
+            "Demographic Parity": {
+                "formula": "P(Ŷ=1|Group A) - P(Ŷ=1|Group B)",
+                "meaning": "Difference in positive prediction rates between groups",
+                "ideal": "0.0 (no difference)",
+                "fairness_note": "Groups receive positive outcomes at similar rates"
+            },
+            "Equality of Opportunity": {
+                "formula": "TPR(Group A) - TPR(Group B)",
+                "meaning": "Difference in true positive rates between groups",
+                "ideal": "0.0 (no difference)",
+                "fairness_note": "Among those who should get positive outcomes, groups are treated equally"
+            },
+            "Equalized Odds": {
+                "formula": "Both TPR and FPR equal across groups",
+                "meaning": "Both error types (FP and FN) occur at same rates across groups",
+                "ideal": "0.0 difference in both TPR and FPR",
+                "fairness_note": "Groups experience both benefits and harms equally"
+            }
+        }
+
+    def identify_reference_group(self):
+        """Identify reference group (lowest error rate as default)"""
+        df = self.audit_table()
+        return str(df['error_rate'].idxmin())
+
     def generate_json_report(self):
         """Generate comprehensive JSON report with contextualized analysis"""
         df = self.audit_table()
+        reference_group = self.identify_reference_group()
         gaps, norms = self.disparity_metrics()
         pareto = self.pareto_front({
             "accuracy": "max",
@@ -316,7 +406,7 @@ class EnhancedFairnessAuditor:
         error_patterns = self.analyze_error_patterns()
         calibration = self.analyze_calibration()
         threshold_analysis = self.analyze_threshold_sensitivity()
-        visualizations = self.generate_visualizations()
+        visualizations = self.generate_visualizations(reference_group)
 
         # Risk assessment
         worst_case_disparity = norms["Worst-case disparity (L∞)"]
@@ -332,6 +422,7 @@ class EnhancedFairnessAuditor:
 
         return {
             "group_metrics": df.round(4).to_dict(),
+            "reference_group": reference_group,
             "disparity_gaps": {k: float(v) for k, v in gaps.items()},
             "disparity_norms": {k: float(v) for k, v in norms.items()},
             "pareto_analysis": pareto,
@@ -342,6 +433,7 @@ class EnhancedFairnessAuditor:
             "calibration_analysis": calibration,
             "threshold_sensitivity_analysis": threshold_analysis,
             "visualizations": visualizations,
+            "metric_definitions": self._get_metric_definitions(),
             "risk_assessment": {
                 "level": risk_level,
                 "color": risk_color,
@@ -403,3 +495,4 @@ def audit():
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
+
