@@ -185,6 +185,7 @@
             margin: 1.5rem 0;
             border-radius: 8px;
             font-size: 0.95rem;
+            line-height: 1.6;
         }
 
         .info-box.warning {
@@ -414,7 +415,7 @@
         }
 
         .collapsible-content.active {
-            max-height: 5000px;
+            max-height: 10000px;
             padding-top: 1rem;
         }
 
@@ -490,7 +491,7 @@
     <div class="main-container">
         <div class="header">
             <h1><i class="fas fa-heartbeat"></i> Medical AI Fairness Audit System</h1>
-            <p>Comprehensive fairness analysis with clinical context</p>
+            <p>Comprehensive fairness analysis</p>
         </div>
 
         <div class="upload-card">
@@ -537,7 +538,7 @@
         <div class="loading-spinner" id="loadingSpinner">
             <div class="spinner"></div>
             <h4>Analyzing fairness metrics across all dimensions...</h4>
-            <p class="text-muted">Computing 15+ fairness metrics and statistical tests</p>
+            <p class="text-muted">Computing 15+ fairness metrics, threshold analysis, and statistical tests</p>
         </div>
 
         <div class="results-section" id="resultsSection">
@@ -617,23 +618,85 @@
                 <h3><i class="fas fa-chart-area"></i> Score Distribution Analysis (Kolmogorov-Smirnov Test)</h3>
 
                 <div class="interpretation-text">
-                    <strong><i class="fas fa-question-circle me-2"></i>What the KS Test Measures:</strong>
-                    <span id="ksExplanation"></span>
+                    <div id="ksExplanation"></div>
                 </div>
 
                 <div id="ksContent"></div>
+
+                <!-- NEW: Conditional KS Tests -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="fas fa-layer-group me-2"></i>Conditional Score Distribution Analysis</h5>
+                    <div class="interpretation-text">
+                        <strong>What this adds:</strong> Instead of comparing all scores together, conditional KS tests separate positive (y=1) and negative (y=0) cases.
+                        This reveals WHERE bias exists in the model's scoring patterns - does it affect how the model scores diseased patients, healthy patients, or both?
+                    </div>
+                    <div id="conditionalKsContent"></div>
+                </div>
             </div>
 
-            <!-- Threshold Sensitivity -->
+            <!-- NEW: Comprehensive Threshold Analysis -->
             <div class="metric-card">
-                <h3><i class="fas fa-sliders-h"></i> Threshold Sensitivity Analysis</h3>
+                <h3><i class="fas fa-sliders-h"></i> Comprehensive Threshold-Aware Fairness Analysis</h3>
 
-                <div class="interpretation-text">
-                    <strong><i class="fas fa-question-circle me-2"></i>What This Measures:</strong>
-                    <span id="thresholdExplanation"></span>
+                <div class="info-box">
+                    <strong><i class="fas fa-lightbulb me-2"></i>Why Threshold Analysis Matters:</strong>
+                    Every classifier produces a score (probability). The decision threshold (typically 0.5) converts this score into a binary prediction.
+                    This analysis answers three critical questions:
+                    <ol class="mt-2 mb-0">
+                        <li><strong>Can fairness be achieved at any threshold?</strong> (Fairness Envelope)</li>
+                        <li><strong>How fair is the model on average?</strong> (Threshold-Averaged Fairness)</li>
+                        <li><strong>How fragile is fairness to threshold changes?</strong> (Fairness Stability Index)</li>
+                    </ol>
                 </div>
 
-                <div id="thresholdContent"></div>
+                <div id="overallThresholdInterpretation" class="interpretation-text mt-3"></div>
+
+                <!-- Fairness Envelope -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="fas fa-border-all me-2"></i>1. Fairness Envelope (Feasible Region Analysis)</h5>
+                    <div id="fairnessEnvelopeContent"></div>
+                </div>
+
+                <!-- Threshold-Averaged Fairness -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="fas fa-calculator me-2"></i>2. Threshold-Averaged Fairness (Threshold-Invariant Metrics)</h5>
+                    <div id="thresholdAveragedContent"></div>
+                </div>
+
+                <!-- Fairness Stability Index -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="fas fa-heartbeat me-2"></i>3. Fairness Stability Index (Deployment Fragility)</h5>
+                    <div id="fairnessStabilityContent"></div>
+                </div>
+
+                <!-- Threshold Sweep Visualization -->
+                <div class="chart-container mt-4">
+                    <h5 class="mb-3"><i class="fas fa-chart-line me-2"></i>Threshold Sensitivity Visualization</h5>
+                    <p class="text-muted mb-3">
+                        These charts show how fairness metrics change across different decision thresholds.
+                        Green stars mark the optimal threshold for each metric. Red diamonds show the current standard threshold (0.5).
+                    </p>
+                    <img id="thresholdSensitivityChart" src="" alt="Threshold Sensitivity Analysis">
+                </div>
+
+                <!-- Threshold Sweep Table -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="fas fa-table me-2"></i>Complete Threshold Sweep Data</h5>
+                    <div class="table-responsive">
+                        <table class="table metric-table" id="thresholdSweepTable">
+                            <thead>
+                                <tr>
+                                    <th>Threshold</th>
+                                    <th>TPR Gap</th>
+                                    <th>FPR Gap</th>
+                                    <th>DP Gap</th>
+                                    <th>Accuracy Gap</th>
+                                </tr>
+                            </thead>
+                            <tbody id="thresholdSweepBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
 
             <!-- Metric Glossary (Collapsible) -->
@@ -744,6 +807,14 @@
             document.getElementById('groupPerfChart').src = 'data:image/png;base64,' + report.visualizations.group_performance;
             document.getElementById('calibrationChart').src = 'data:image/png;base64,' + report.visualizations.calibration_chart;
 
+            // Threshold sensitivity chart (if available)
+            if (report.visualizations.threshold_sensitivity) {
+                document.getElementById('thresholdSensitivityChart').src = 'data:image/png;base64,' + report.visualizations.threshold_sensitivity;
+                document.getElementById('thresholdSensitivityChart').parentElement.style.display = 'block';
+            } else {
+                document.getElementById('thresholdSensitivityChart').parentElement.style.display = 'none';
+            }
+
             // Fairness metrics
             displayFairnessMetrics(report.fairness_metrics);
 
@@ -753,8 +824,8 @@
             // Score distribution (KS test)
             displayScoreDistribution(report.score_distribution);
 
-            // Threshold sensitivity
-            displayThresholdSensitivity(report.threshold_analysis);
+            // NEW: Comprehensive threshold analysis
+            displayThresholdAnalysis(report.threshold_analysis);
 
             // Glossary
             displayGlossary(report.metric_glossary);
@@ -968,13 +1039,7 @@
 
             // Set explanation
             document.getElementById('ksExplanation').innerHTML = `
-                The Kolmogorov-Smirnov (KS) test compares the <em>distribution</em> of probability scores between groups.
-                Think of it this way: if you plot a histogram of all predicted probabilities for Group A and Group B, how different are those histograms?
-                <br><br>
-                <strong>A high KS value means:</strong> One group systematically receives higher or lower scores than another, even before applying any threshold.
-                This indicates bias in the model's learned patterns or input features - not just in where you draw the decision line.
-                <br><br>
-                <strong>Your KS values:</strong> Max = ${maxKS.toFixed(3)}, Mean = ${meanKS.toFixed(3)}
+                ${interpretation}
             `;
 
             let html = `
@@ -988,9 +1053,6 @@
                             <h5>Mean KS Distance</h5>
                             <div class="metric-value" style="font-size: 2rem;">${meanKS.toFixed(4)}</div>
                         </div>
-                    </div>
-                    <div class="mt-3">
-                        ${interpretation}
                     </div>
                 </div>
 
@@ -1026,103 +1088,270 @@
                         </tbody>
                     </table>
                 </div>
-
-                <div class="interpretation-text mt-3">
-                    <strong>How to interpret KS statistics:</strong>
-                    <ul class="mb-0 mt-2">
-                        <li><strong>KS < 0.1:</strong> Distributions are very similar - groups receive comparable scores</li>
-                        <li><strong>KS 0.1-0.2:</strong> Moderate difference - some systematic variation in scores</li>
-                        <li><strong>KS > 0.2:</strong> Large difference - groups receive fundamentally different score distributions</li>
-                    </ul>
-                    <p class="mt-2 mb-0">
-                        <strong>P-value:</strong> If p < 0.05, the difference is statistically significant (unlikely due to chance).
-                    </p>
-                </div>
             `;
 
             document.getElementById('ksContent').innerHTML = html;
+
+            // NEW: Display conditional KS results
+            displayConditionalKS(ksData.conditional_ks);
         }
 
-        function displayThresholdSensitivity(thresholdData) {
-            const data = thresholdData.data;
-            const interpretation = thresholdData.interpretation;
-
-            // Set explanation
-            document.getElementById('thresholdExplanation').innerHTML = `
-                The decision threshold is the probability cutoff for predicting positive vs negative.
-                For example, threshold = 0.5 means: predict positive if probability ≥ 50%, otherwise negative.
-                <br><br>
-                <strong>Why this matters:</strong> Different thresholds affect groups differently. This analysis shows how fairness metrics
-                change as you adjust the threshold from 0.1 (very lenient) to 0.9 (very strict).
-                <br><br>
-                <strong>What we're comparing:</strong> We measure TPR Gap (difference in true positive rates), FPR Gap (difference in false positive rates),
-                and DP Gap (difference in positive prediction rates) at each threshold to see which threshold minimizes disparities.
-            `;
+        function displayConditionalKS(conditionalKs) {
+            const summary = conditionalKs.summary;
+            const positiveClass = conditionalKs.positive_class;
+            const negativeClass = conditionalKs.negative_class;
 
             let html = `
-                <div class="info-box">
-                    ${interpretation}
+                <div class="info-box ${summary.max_ks_positive_class > 0.2 || summary.max_ks_negative_class > 0.2 ? 'danger' :
+                                       summary.max_ks_positive_class > 0.1 || summary.max_ks_negative_class > 0.1 ? 'warning' : 'success'}">
+                    ${summary.interpretation}
                 </div>
 
-                <h5 class="mt-4 mb-3">Threshold Sweep Results</h5>
-                <p class="text-muted mb-3">
-                    Below shows how fairness metrics change at different thresholds. Look for thresholds where gaps are minimized.
-                </p>
-                <div class="table-responsive">
-                    <table class="table metric-table">
-                        <thead>
-                            <tr>
-                                <th>Threshold</th>
-                                <th>TPR Gap</th>
-                                <th>FPR Gap</th>
-                                <th>DP Gap</th>
-                                <th>Accuracy Gap</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div class="metric-grid mt-3">
+                    <div class="metric-box">
+                        <h6>Max KS - Positive Class (y=1)</h6>
+                        <div class="value" style="color: ${summary.max_ks_positive_class > 0.2 ? 'var(--danger)' :
+                                                           summary.max_ks_positive_class > 0.1 ? 'var(--warning)' : 'var(--success)'}">
+                            ${summary.max_ks_positive_class.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Affects TPR fairness</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Max KS - Negative Class (y=0)</h6>
+                        <div class="value" style="color: ${summary.max_ks_negative_class > 0.2 ? 'var(--danger)' :
+                                                           summary.max_ks_negative_class > 0.1 ? 'var(--warning)' : 'var(--success)'}">
+                            ${summary.max_ks_negative_class.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Affects FPR fairness</small>
+                    </div>
+                </div>
+
+                <h6 class="mt-4 mb-3">Detailed Conditional Comparisons</h6>
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-primary">Positive Class (y=1) Comparisons</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm metric-table">
+                                <thead>
+                                    <tr>
+                                        <th>Groups</th>
+                                        <th>KS</th>
+                                        <th>P-value</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
             `;
 
-            // Highlight best threshold
-            const tprGaps = data.map(d => d['TPR Gap']);
-            const minTPRGap = Math.min(...tprGaps);
-
-            data.forEach(row => {
-                const isBest = row['TPR Gap'] === minTPRGap;
-                const rowClass = isBest ? 'table-success' : '';
-                const badge = isBest ? '<span class="badge bg-success ms-2">Best for TPR</span>' : '';
-
+            positiveClass.forEach(comp => {
                 html += `
-                    <tr class="${rowClass}">
-                        <td><strong>${row.threshold.toFixed(2)}</strong>${badge}</td>
-                        <td>${row['TPR Gap'].toFixed(4)}</td>
-                        <td>${row['FPR Gap'].toFixed(4)}</td>
-                        <td>${row['DP Gap'].toFixed(4)}</td>
-                        <td>${row['Accuracy Gap'].toFixed(4)}</td>
+                    <tr class="${comp.ks_statistic > 0.2 ? 'table-danger' : comp.ks_statistic > 0.1 ? 'table-warning' : ''}">
+                        <td>${comp.group1} vs ${comp.group2}</td>
+                        <td>${comp.ks_statistic.toFixed(4)}</td>
+                        <td>${comp.p_value.toFixed(4)}</td>
                     </tr>
                 `;
             });
 
             html += `
-                        </tbody>
-                    </table>
-                </div>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-primary">Negative Class (y=0) Comparisons</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm metric-table">
+                                <thead>
+                                    <tr>
+                                        <th>Groups</th>
+                                        <th>KS</th>
+                                        <th>P-value</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+            `;
 
-                <div class="interpretation-text mt-3">
-                    <strong>What each gap means:</strong>
-                    <ul class="mb-0 mt-2">
-                        <li><strong>TPR Gap:</strong> Difference in true positive rates (how well groups are detected when they have the condition)</li>
-                        <li><strong>FPR Gap:</strong> Difference in false positive rates (how often groups are wrongly flagged)</li>
-                        <li><strong>DP Gap:</strong> Difference in overall positive prediction rates (demographic parity)</li>
-                        <li><strong>Accuracy Gap:</strong> Difference in overall accuracy between groups</li>
-                    </ul>
-                    <p class="mt-2 mb-0">
-                        <strong>Standard threshold is 0.5.</strong> If other thresholds show significantly lower gaps, consider adjusting the threshold
-                        to improve fairness (though this may affect overall accuracy).
-                    </p>
+            negativeClass.forEach(comp => {
+                html += `
+                    <tr class="${comp.ks_statistic > 0.2 ? 'table-danger' : comp.ks_statistic > 0.1 ? 'table-warning' : ''}">
+                        <td>${comp.group1} vs ${comp.group2}</td>
+                        <td>${comp.ks_statistic.toFixed(4)}</td>
+                        <td>${comp.p_value.toFixed(4)}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             `;
 
-            document.getElementById('thresholdContent').innerHTML = html;
+            document.getElementById('conditionalKsContent').innerHTML = html;
+        }
+
+        function displayThresholdAnalysis(thresholdData) {
+            // Overall interpretation
+            document.getElementById('overallThresholdInterpretation').innerHTML =
+                thresholdData.overall_threshold_interpretation;
+
+            // Fairness Envelope
+            displayFairnessEnvelope(thresholdData.fairness_envelope);
+
+            // Threshold-Averaged Fairness
+            displayThresholdAveraged(thresholdData.threshold_averaged_fairness);
+
+            // Fairness Stability Index
+            displayFairnessStability(thresholdData.fairness_stability_index);
+
+            // Threshold sweep table
+            displayThresholdSweepTable(thresholdData.threshold_sweep);
+        }
+
+        function displayFairnessEnvelope(envelope) {
+            const feasibility = envelope.fairness_feasible;
+
+            let html = `
+                <div class="interpretation-text">
+                    ${envelope.interpretation}
+                </div>
+
+                <div class="metric-grid mt-3">
+                    <div class="metric-box">
+                        <h6>Min Achievable TPR Gap</h6>
+                        <div class="value" style="color: ${envelope.min_tpr_gap < 0.05 ? 'var(--success)' :
+                                                           envelope.min_tpr_gap < 0.1 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${envelope.min_tpr_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">At threshold ${envelope.threshold_at_min_tpr.toFixed(2)}</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Min Achievable FPR Gap</h6>
+                        <div class="value" style="color: ${envelope.min_fpr_gap < 0.05 ? 'var(--success)' :
+                                                           envelope.min_fpr_gap < 0.1 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${envelope.min_fpr_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">At threshold ${envelope.threshold_at_min_fpr.toFixed(2)}</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Min Achievable DP Gap</h6>
+                        <div class="value" style="color: ${envelope.min_dp_gap < 0.05 ? 'var(--success)' :
+                                                           envelope.min_dp_gap < 0.1 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${envelope.min_dp_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">At threshold ${envelope.threshold_at_min_dp.toFixed(2)}</small>
+                    </div>
+                </div>
+
+                <div class="info-box ${!feasibility.any_metric_feasible ? 'danger' : 'success'} mt-3">
+                    <strong>Fairness Feasibility Assessment:</strong><br>
+                    <ul class="mb-0 mt-2">
+                        <li>TPR Gap < 0.05 achievable: ${feasibility.tpr_feasible ? '✓ YES' : '✗ NO'}</li>
+                        <li>FPR Gap < 0.05 achievable: ${feasibility.fpr_feasible ? '✓ YES' : '✗ NO'}</li>
+                        <li>DP Gap < 0.05 achievable: ${feasibility.dp_feasible ? '✓ YES' : '✗ NO'}</li>
+                    </ul>
+                </div>
+            `;
+
+            document.getElementById('fairnessEnvelopeContent').innerHTML = html;
+        }
+
+        function displayThresholdAveraged(averaged) {
+            let html = `
+                <div class="interpretation-text">
+                    ${averaged.interpretation}
+                </div>
+
+                <div class="metric-grid mt-3">
+                    <div class="metric-box">
+                        <h6>Avg TPR Gap (Across All Thresholds)</h6>
+                        <div class="value" style="color: ${averaged.avg_tpr_gap < 0.08 ? 'var(--success)' :
+                                                           averaged.avg_tpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${averaged.avg_tpr_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Threshold-invariant metric</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Avg FPR Gap (Across All Thresholds)</h6>
+                        <div class="value" style="color: ${averaged.avg_fpr_gap < 0.08 ? 'var(--success)' :
+                                                           averaged.avg_fpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${averaged.avg_fpr_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Threshold-invariant metric</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Avg DP Gap (Across All Thresholds)</h6>
+                        <div class="value" style="color: ${averaged.avg_dp_gap < 0.08 ? 'var(--success)' :
+                                                           averaged.avg_dp_gap < 0.15 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${averaged.avg_dp_gap.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Threshold-invariant metric</small>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('thresholdAveragedContent').innerHTML = html;
+        }
+
+        function displayFairnessStability(stability) {
+            let html = `
+                <div class="interpretation-text">
+                    ${stability.interpretation}
+                </div>
+
+                <div class="metric-grid mt-3">
+                    <div class="metric-box">
+                        <h6>TPR Stability Index</h6>
+                        <div class="value" style="color: ${stability.fsi_tpr < 0.2 ? 'var(--success)' :
+                                                           stability.fsi_tpr < 0.5 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${stability.fsi_tpr.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>FPR Stability Index</h6>
+                        <div class="value" style="color: ${stability.fsi_fpr < 0.2 ? 'var(--success)' :
+                                                           stability.fsi_fpr < 0.5 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${stability.fsi_fpr.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>DP Stability Index</h6>
+                        <div class="value" style="color: ${stability.fsi_dp < 0.2 ? 'var(--success)' :
+                                                           stability.fsi_dp < 0.5 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${stability.fsi_dp.toFixed(4)}
+                        </div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('fairnessStabilityContent').innerHTML = html;
+        }
+
+        function displayThresholdSweepTable(sweepData) {
+            let html = '';
+
+            sweepData.forEach(row => {
+                const isStandard = Math.abs(row.threshold - 0.5) < 0.01;
+                const rowClass = isStandard ? 'table-warning' : '';
+                const badge = isStandard ? '<span class="badge bg-warning ms-2">Standard</span>' : '';
+
+                html += `
+                    <tr class="${rowClass}">
+                        <td><strong>${row.threshold.toFixed(2)}</strong>${badge}</td>
+                        <td>${row.TPR_gap.toFixed(4)}</td>
+                        <td>${row.FPR_gap.toFixed(4)}</td>
+                        <td>${row.DP_gap.toFixed(4)}</td>
+                        <td>${row.Accuracy_gap.toFixed(4)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('thresholdSweepBody').innerHTML = html;
         }
 
         function displayGlossary(glossary) {

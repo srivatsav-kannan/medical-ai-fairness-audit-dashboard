@@ -18,7 +18,7 @@ CORS(app)
 
 class EnhancedFairnessAuditor:
     """
-    Comprehensive fairness auditor with all standard metrics and clear explanations
+    Comprehensive fairness auditor with all standard metrics and threshold-aware analysis
     """
 
     def __init__(self, y_true, y_pred, y_prob, protected_attribute):
@@ -132,7 +132,7 @@ class EnhancedFairnessAuditor:
                 group_negative_pct = (df.loc[group, 'fp'] + df.loc[
                     group, 'tn']) / total_negative if total_negative > 0 else 0
                 group_pred_positive_pct = (df.loc[group, 'tp'] + df.loc[group, 'fp']) / (
-                            df['tp'].sum() + df['fp'].sum()) if (df['tp'].sum() + df['fp'].sum()) > 0 else 0
+                        df['tp'].sum() + df['fp'].sum()) if (df['tp'].sum() + df['fp'].sum()) > 0 else 0
 
                 nip = group_pred_positive_pct - group_positive_pct
                 nin = group_pred_positive_pct - group_negative_pct
@@ -252,8 +252,13 @@ class EnhancedFairnessAuditor:
         return gaps, norms
 
     def score_distribution_disparity(self):
+        """
+        Comprehensive score distribution analysis with overall and conditional KS tests
+        """
         ks_stats = []
         group_pairs = []
+
+        # Overall KS test (as before)
         for i, g1 in enumerate(self.groups):
             for g2 in self.groups[i + 1:]:
                 s1 = self.y_prob[self.protected == g1]
@@ -272,12 +277,103 @@ class EnhancedFairnessAuditor:
         max_ks = float(np.max(ks_stats)) if ks_stats else np.nan
         mean_ks = float(np.mean(ks_stats)) if ks_stats else np.nan
 
+        # NEW: Conditional KS tests (separates positives and negatives)
+        conditional_ks = self._compute_conditional_ks()
+
         return {
             "max_ks_distance": max_ks,
             "mean_ks_distance": mean_ks,
             "pairwise_comparisons": group_pairs,
-            "overall_interpretation": self._interpret_ks_overall(mean_ks, max_ks)
+            "overall_interpretation": self._interpret_ks_overall(mean_ks, max_ks),
+            "conditional_ks": conditional_ks  # NEW
         }
+
+    def _compute_conditional_ks(self):
+        """
+        NEW: Prevalence-Normalized Score Alignment
+        Compares score distributions separately for y=1 and y=0
+        """
+        results = {
+            "positive_class": [],
+            "negative_class": []
+        }
+
+        for i, g1 in enumerate(self.groups):
+            for g2 in self.groups[i + 1:]:
+                # Scores for positive class (y=1)
+                s1_pos = self.y_prob[(self.protected == g1) & (self.y_true == 1)]
+                s2_pos = self.y_prob[(self.protected == g2) & (self.y_true == 1)]
+
+                # Scores for negative class (y=0)
+                s1_neg = self.y_prob[(self.protected == g1) & (self.y_true == 0)]
+                s2_neg = self.y_prob[(self.protected == g2) & (self.y_true == 0)]
+
+                if len(s1_pos) > 0 and len(s2_pos) > 0:
+                    ks_pos, p_pos = ks_2samp(s1_pos, s2_pos)
+                    results["positive_class"].append({
+                        'group1': str(g1),
+                        'group2': str(g2),
+                        'ks_statistic': float(ks_pos),
+                        'p_value': float(p_pos),
+                        'interpretation': self._interpret_conditional_ks(ks_pos, "positive")
+                    })
+
+                if len(s1_neg) > 0 and len(s2_neg) > 0:
+                    ks_neg, p_neg = ks_2samp(s1_neg, s2_neg)
+                    results["negative_class"].append({
+                        'group1': str(g1),
+                        'group2': str(g2),
+                        'ks_statistic': float(ks_neg),
+                        'p_value': float(p_neg),
+                        'interpretation': self._interpret_conditional_ks(ks_neg, "negative")
+                    })
+
+        # Summary
+        max_ks_pos = max([x['ks_statistic'] for x in results["positive_class"]]) if results["positive_class"] else 0.0
+        max_ks_neg = max([x['ks_statistic'] for x in results["negative_class"]]) if results["negative_class"] else 0.0
+
+        results["summary"] = {
+            "max_ks_positive_class": float(max_ks_pos),
+            "max_ks_negative_class": float(max_ks_neg),
+            "interpretation": self._interpret_conditional_ks_summary(max_ks_pos, max_ks_neg)
+        }
+
+        return results
+
+    def _interpret_conditional_ks(self, ks, class_type):
+        """Interpret conditional KS test"""
+        if ks < 0.1:
+            return f"Similar score distributions for {class_type} cases - model scores this outcome class consistently across groups"
+        elif ks < 0.2:
+            return f"Moderate difference in {class_type} class scores - some systematic variation in how the model scores this outcome"
+        else:
+            return f"Large difference in {class_type} class scores - model systematically assigns different probabilities to this outcome across groups"
+
+    def _interpret_conditional_ks_summary(self, max_ks_pos, max_ks_neg):
+        """Overall interpretation of conditional KS results"""
+        explanation = "<strong>What conditional KS tests reveal:</strong> By separating positive (y=1) and negative (y=0) cases, we can pinpoint WHERE bias exists in the model's score distributions.<br><br>"
+
+        if max_ks_pos > 0.2 and max_ks_neg > 0.2:
+            explanation += "<strong>Finding:</strong> BOTH positive and negative cases show large distributional differences across groups. "
+            explanation += "This indicates pervasive bias - the model treats groups differently regardless of their actual outcome. "
+            explanation += "This is the most severe form of distributional unfairness."
+        elif max_ks_pos > 0.2:
+            explanation += "<strong>Finding:</strong> Large differences in scores for POSITIVE cases only. "
+            explanation += "The model systematically underscores or overscores certain groups when they have the condition. "
+            explanation += "This directly affects True Positive Rate (TPR) fairness and equal opportunity."
+        elif max_ks_neg > 0.2:
+            explanation += "<strong>Finding:</strong> Large differences in scores for NEGATIVE cases only. "
+            explanation += "The model systematically underscores or overscores certain groups when they DON'T have the condition. "
+            explanation += "This directly affects False Positive Rate (FPR) fairness."
+        elif max_ks_pos > 0.1 or max_ks_neg > 0.1:
+            explanation += "<strong>Finding:</strong> Moderate distributional differences. "
+            explanation += "Some systematic scoring patterns differ across groups, but not severely."
+        else:
+            explanation += "<strong>Finding:</strong> Minimal distributional differences in both positive and negative cases. "
+            explanation += "The model produces similar score distributions across groups for both outcomes. "
+            explanation += "Any fairness issues are more likely due to threshold choice than fundamental distributional bias."
+
+        return explanation
 
     def _interpret_ks(self, ks, p_val):
         """Interpret individual KS test result"""
@@ -290,80 +386,245 @@ class EnhancedFairnessAuditor:
 
     def _interpret_ks_overall(self, mean_ks, max_ks):
         """Interpret overall KS statistics"""
-        explanation = "**What this measures:** The KS test compares the *distribution* of probability scores between groups. "
-        explanation += "A high KS value means one group systematically receives higher/lower scores than another, even before applying a threshold.\n\n"
+        explanation = "<strong>What this measures:</strong> The KS test compares the <em>distribution</em> of probability scores between groups. "
+        explanation += "A high KS value means one group systematically receives higher/lower scores than another, even before applying a threshold.<br><br>"
 
-        explanation += f"**Your results:** Mean KS = {mean_ks:.3f}, Max KS = {max_ks:.3f}\n\n"
+        explanation += f"<strong>Your results:</strong> Mean KS = {mean_ks:.3f}, Max KS = {max_ks:.3f}<br><br>"
 
         if max_ks > 0.2:
-            explanation += "**Interpretation:** SIGNIFICANT DISPARITY - Groups receive fundamentally different score distributions. "
+            explanation += "<strong>Interpretation:</strong> SIGNIFICANT DISPARITY - Groups receive fundamentally different score distributions. "
             explanation += "This indicates bias in the model's learned patterns or input features, not just threshold choice. "
             explanation += "Simply adjusting the decision threshold won't fix this."
         elif max_ks > 0.1:
-            explanation += "**Interpretation:** MODERATE DISPARITY - Noticeable differences in score distributions between groups. "
+            explanation += "<strong>Interpretation:</strong> MODERATE DISPARITY - Noticeable differences in score distributions between groups. "
             explanation += "Some groups tend to receive systematically higher or lower scores."
         else:
-            explanation += "**Interpretation:** LOW DISPARITY - Groups receive similar score distributions. "
+            explanation += "<strong>Interpretation:</strong> LOW DISPARITY - Groups receive similar score distributions. "
             explanation += "Any fairness issues are likely due to threshold choice rather than fundamental model bias."
 
         return explanation
 
-    def threshold_volatility(self, thresholds=np.linspace(0.1, 0.9, 9)):
-        rows = []
+    def comprehensive_threshold_analysis(self, thresholds=np.linspace(0.1, 0.9, 17)):
+        """
+        NEW: Complete threshold-aware fairness analysis with 4 key components:
+        1. Fairness Envelope (feasible region)
+        2. Threshold-Averaged Fairness
+        3. Fairness Stability Index
+        4. Traditional threshold sweep
+        """
         original_pred = self.y_pred.copy()
+
+        # Data collection for all thresholds
+        threshold_data = []
         for t in thresholds:
             self.y_pred = (self.y_prob >= t).astype(int)
             gaps, _ = self.disparity_metrics()
-            rows.append({
+            threshold_data.append({
                 "threshold": float(t),
-                "TPR Gap": float(gaps["TPR Gap (Equal Opportunity)"]),
-                "FPR Gap": float(gaps["FPR Gap"]),
-                "DP Gap": float(gaps["Demographic Parity Gap"]),
-                "Accuracy Gap": float(gaps["Accuracy Gap"])
+                "TPR_gap": float(gaps["TPR Gap (Equal Opportunity)"]),
+                "FPR_gap": float(gaps["FPR Gap"]),
+                "DP_gap": float(gaps["Demographic Parity Gap"]),
+                "Accuracy_gap": float(gaps["Accuracy Gap"])
             })
-        self.y_pred = original_pred
 
-        df = pd.DataFrame(rows)
+        df = pd.DataFrame(threshold_data)
 
-        # Add interpretation
-        interpretation = self._interpret_threshold_volatility(df)
+        # 1. FAIRNESS ENVELOPE - Find minimum achievable disparities
+        min_tpr_gap = df["TPR_gap"].min()
+        min_fpr_gap = df["FPR_gap"].min()
+        min_dp_gap = df["DP_gap"].min()
 
-        return {
-            "data": df.to_dict('records'),
-            "interpretation": interpretation
+        threshold_at_min_tpr = df.loc[df["TPR_gap"].idxmin(), "threshold"]
+        threshold_at_min_fpr = df.loc[df["FPR_gap"].idxmin(), "threshold"]
+        threshold_at_min_dp = df.loc[df["DP_gap"].idxmin(), "threshold"]
+
+        # Check feasibility (can any threshold achieve "fair" performance?)
+        fairness_threshold = 0.05  # Common fairness tolerance
+        fairness_feasible = {
+            "tpr_feasible": bool(min_tpr_gap < fairness_threshold),
+            "fpr_feasible": bool(min_fpr_gap < fairness_threshold),
+            "dp_feasible": bool(min_dp_gap < fairness_threshold),
+            "any_metric_feasible": bool(
+                min_tpr_gap < fairness_threshold or min_fpr_gap < fairness_threshold or min_dp_gap < fairness_threshold)
         }
 
-    def _interpret_threshold_volatility(self, df):
-        """Explain what threshold sensitivity means"""
-        tpr_std = df["TPR Gap"].std()
-        fpr_std = df["FPR Gap"].std()
+        # 2. THRESHOLD-AVERAGED FAIRNESS - Integral over threshold space
+        # Use trapezoidal integration
+        t_range = thresholds[-1] - thresholds[0]
+        avg_tpr_gap = float(np.trapz(df["TPR_gap"], df["threshold"]) / t_range)
+        avg_fpr_gap = float(np.trapz(df["FPR_gap"], df["threshold"]) / t_range)
+        avg_dp_gap = float(np.trapz(df["DP_gap"], df["threshold"]) / t_range)
 
-        explanation = "**What this measures:** How fairness metrics change when you adjust the decision threshold "
-        explanation += "(the probability cutoff for predicting positive). For example, changing from 0.5 to 0.3 means "
-        explanation += "predicting 'positive' for anyone with >30% probability instead of >50%.\n\n"
+        # 3. FAIRNESS STABILITY INDEX - Maximum slope (rate of change)
+        tpr_slopes = np.abs(np.diff(df["TPR_gap"]) / np.diff(df["threshold"]))
+        fpr_slopes = np.abs(np.diff(df["FPR_gap"]) / np.diff(df["threshold"]))
+        dp_slopes = np.abs(np.diff(df["DP_gap"]) / np.diff(df["threshold"]))
 
-        explanation += f"**Your results:** TPR gap varies by {tpr_std:.3f}, FPR gap varies by {fpr_std:.3f} across thresholds.\n\n"
+        fsi_tpr = float(np.max(tpr_slopes)) if len(tpr_slopes) > 0 else 0.0
+        fsi_fpr = float(np.max(fpr_slopes)) if len(fpr_slopes) > 0 else 0.0
+        fsi_dp = float(np.max(dp_slopes)) if len(dp_slopes) > 0 else 0.0
 
-        # Find best threshold
-        min_tpr_idx = df["TPR Gap"].idxmin()
-        best_tpr_threshold = df.loc[min_tpr_idx, "threshold"]
-        min_tpr_gap = df.loc[min_tpr_idx, "TPR Gap"]
-        current_tpr_gap = df.loc[df["threshold"] == 0.5, "TPR Gap"].values[0] if 0.5 in df["threshold"].values else \
-        df["TPR Gap"].iloc[len(df) // 2]
+        # Restore original predictions
+        self.y_pred = original_pred
 
-        if tpr_std > 0.05:
-            explanation += f"**HIGH SENSITIVITY:** Fairness is very threshold-dependent. "
-            if min_tpr_gap < current_tpr_gap * 0.8:
-                improvement_pct = ((current_tpr_gap - min_tpr_gap) / current_tpr_gap * 100)
-                explanation += f"Switching to threshold={best_tpr_threshold:.2f} could reduce TPR disparity by {improvement_pct:.1f}%. "
-            explanation += "Consider optimizing threshold choice for fairness."
+        return {
+            "threshold_sweep": df.to_dict('records'),
+            "fairness_envelope": {
+                "min_tpr_gap": float(min_tpr_gap),
+                "min_fpr_gap": float(min_fpr_gap),
+                "min_dp_gap": float(min_dp_gap),
+                "threshold_at_min_tpr": float(threshold_at_min_tpr),
+                "threshold_at_min_fpr": float(threshold_at_min_fpr),
+                "threshold_at_min_dp": float(threshold_at_min_dp),
+                "fairness_feasible": fairness_feasible,
+                "interpretation": self._interpret_fairness_envelope(
+                    min_tpr_gap, min_fpr_gap, min_dp_gap, fairness_feasible
+                )
+            },
+            "threshold_averaged_fairness": {
+                "avg_tpr_gap": avg_tpr_gap,
+                "avg_fpr_gap": avg_fpr_gap,
+                "avg_dp_gap": avg_dp_gap,
+                "interpretation": self._interpret_threshold_averaged_fairness(
+                    avg_tpr_gap, avg_fpr_gap, avg_dp_gap
+                )
+            },
+            "fairness_stability_index": {
+                "fsi_tpr": fsi_tpr,
+                "fsi_fpr": fsi_fpr,
+                "fsi_dp": fsi_dp,
+                "interpretation": self._interpret_fairness_stability(
+                    fsi_tpr, fsi_fpr, fsi_dp
+                )
+            },
+            "overall_threshold_interpretation": self._interpret_overall_threshold_analysis(
+                df, min_tpr_gap, fairness_feasible, fsi_tpr
+            )
+        }
+
+    def _interpret_fairness_envelope(self, min_tpr, min_fpr, min_dp, feasibility):
+        """Interpret the feasible fairness region"""
+        explanation = "<strong>What the Fairness Envelope measures:</strong> This analysis answers a critical question - "
+        explanation += "Is there ANY decision threshold where fairness becomes acceptable? Or is unfairness baked into the score distributions themselves?<br><br>"
+
+        explanation += f"<strong>Best Achievable Fairness:</strong><br>"
+        explanation += f"• Minimum TPR gap: {min_tpr:.4f} (Equal Opportunity)<br>"
+        explanation += f"• Minimum FPR gap: {min_fpr:.4f} (Equal Odds component)<br>"
+        explanation += f"• Minimum DP gap: {min_dp:.4f} (Demographic Parity)<br><br>"
+
+        if not feasibility["any_metric_feasible"]:
+            explanation += "<strong>CRITICAL FINDING:</strong> NO threshold can achieve acceptable fairness (< 0.05 gap) for ANY metric. "
+            explanation += "This is <strong>structural unfairness</strong> - the score distributions themselves are biased. "
+            explanation += "Post-hoc threshold adjustment CANNOT fix this. You would need to:<br>"
+            explanation += "• Retrain the model with different features or debiasing techniques<br>"
+            explanation += "• Use separate thresholds per group (if legally/ethically permissible)<br>"
+            explanation += "• Accept that this model has inherent fairness limitations"
+        elif feasibility["tpr_feasible"] and feasibility["fpr_feasible"]:
+            explanation += "<strong>POSITIVE FINDING:</strong> Fairness IS achievable for multiple metrics. "
+            explanation += "By carefully selecting the decision threshold, you can achieve acceptable fairness. "
+            explanation += "See the recommended thresholds in the envelope results."
         else:
-            explanation += f"**LOW SENSITIVITY:** Fairness metrics remain relatively stable across thresholds. "
-            explanation += "Threshold adjustment alone won't significantly improve fairness."
+            explanation += "<strong>MIXED FINDING:</strong> Fairness is achievable for some metrics but not others. "
+            explanation += "You face a tradeoff - optimizing for one fairness criterion may worsen another. "
+            explanation += "This is a known impossibility in fairness: you cannot simultaneously satisfy all fairness definitions."
 
         return explanation
 
-    def generate_visualizations(self, reference_group):
+    def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr, avg_dp):
+        """Interpret threshold-invariant fairness metrics"""
+        explanation = "<strong>What Threshold-Averaged Fairness measures:</strong> Instead of evaluating fairness at one arbitrary threshold (like 0.5), "
+        explanation += "this metric computes the AVERAGE fairness across all possible thresholds. It's threshold-invariant.<br><br>"
+
+        explanation += "<strong>Why this matters:</strong> If you report fairness only at threshold=0.5, you're making an arbitrary choice. "
+        explanation += "Maybe fairness looks great at 0.5 but terrible at 0.4 and 0.6. Threshold-averaged metrics give you the BIG PICTURE.<br><br>"
+
+        explanation += f"<strong>Your threshold-averaged gaps:</strong><br>"
+        explanation += f"• TPR gap: {avg_tpr:.4f}<br>"
+        explanation += f"• FPR gap: {avg_fpr:.4f}<br>"
+        explanation += f"• DP gap: {avg_dp:.4f}<br><br>"
+
+        max_avg = max(avg_tpr, avg_fpr, avg_dp)
+        if max_avg > 0.15:
+            explanation += "<strong>Interpretation:</strong> HIGH threshold-invariant unfairness. "
+            explanation += "Across the entire range of possible thresholds, this model shows substantial disparities. "
+            explanation += "Even if you find one 'sweet spot' threshold, the model is generally unfair."
+        elif max_avg > 0.08:
+            explanation += "<strong>Interpretation:</strong> MODERATE threshold-invariant unfairness. "
+            explanation += "On average, the model shows noticeable fairness gaps, though specific threshold choices may improve things."
+        else:
+            explanation += "<strong>Interpretation:</strong> LOW threshold-invariant unfairness. "
+            explanation += "On average across all thresholds, this model maintains relatively fair performance. "
+            explanation += "Threshold choice is less critical for fairness."
+
+        return explanation
+
+    def _interpret_fairness_stability(self, fsi_tpr, fsi_fpr, fsi_dp):
+        """Interpret fairness stability index"""
+        explanation = "<strong>What the Fairness Stability Index (FSI) measures:</strong> How sensitive is fairness to small changes in the decision threshold? "
+        explanation += "FSI is the maximum rate of change - the steepest slope in the fairness vs threshold curve.<br><br>"
+
+        explanation += "<strong>Why this matters:</strong> A model with high FSI is FRAGILE. A tiny threshold shift (say, from 0.50 to 0.52) can cause large fairness swings. "
+        explanation += "This is a DEPLOYMENT RISK - if thresholds drift slightly in production, fairness can collapse.<br><br>"
+
+        explanation += f"<strong>Your Fairness Stability Indices:</strong><br>"
+        explanation += f"• TPR stability: {fsi_tpr:.4f} (max rate of change per 0.01 threshold shift)<br>"
+        explanation += f"• FPR stability: {fsi_fpr:.4f}<br>"
+        explanation += f"• DP stability: {fsi_dp:.4f}<br><br>"
+
+        max_fsi = max(fsi_tpr, fsi_fpr, fsi_dp)
+        if max_fsi > 0.5:
+            explanation += "<strong>Interpretation:</strong> HIGHLY UNSTABLE fairness. "
+            explanation += "Small threshold changes cause dramatic fairness swings. This is a serious deployment risk. "
+            explanation += "You need robust threshold monitoring and strict controls to prevent fairness degradation."
+        elif max_fsi > 0.2:
+            explanation += "<strong>Interpretation:</strong> MODERATELY UNSTABLE fairness. "
+            explanation += "Threshold choice matters significantly. You should carefully monitor threshold drift in production."
+        else:
+            explanation += "<strong>Interpretation:</strong> STABLE fairness. "
+            explanation += "Fairness metrics remain relatively constant across threshold changes. "
+            explanation += "The model is robust to small threshold variations."
+
+        return explanation
+
+    def _interpret_overall_threshold_analysis(self, df, min_tpr_gap, feasibility, fsi_tpr):
+        """Synthesize all threshold analysis components"""
+        explanation = "<strong>SYNTHESIS - What Threshold Analysis Reveals About Your Model:</strong><br><br>"
+
+        explanation += "<strong>The Three Key Questions:</strong><br>"
+        explanation += "1. Is fairness achievable at any threshold? (Fairness Envelope)<br>"
+        explanation += "2. How fair is the model on average? (Threshold-Averaged Fairness)<br>"
+        explanation += "3. How fragile is fairness to threshold changes? (Fairness Stability Index)<br><br>"
+
+        # Determine overall assessment
+        if not feasibility["any_metric_feasible"]:
+            explanation += "<strong>Overall Assessment: STRUCTURAL UNFAIRNESS</strong><br>"
+            explanation += "No threshold can achieve acceptable fairness. The problem is in the score distributions, not the threshold. "
+            explanation += "Threshold optimization cannot solve this - you need model retraining or architectural changes."
+        elif fsi_tpr > 0.5:
+            explanation += "<strong>Overall Assessment: HIGH THRESHOLD SENSITIVITY</strong><br>"
+            explanation += "Fairness IS achievable at certain thresholds, but the model is highly sensitive to threshold choice. "
+            explanation += "You face significant deployment risk - careful threshold management is critical."
+        elif min_tpr_gap < 0.05:
+            explanation += "<strong>Overall Assessment: THRESHOLD-OPTIMIZABLE</strong><br>"
+            explanation += "Good news: by selecting the right threshold, you can achieve good fairness. "
+            explanation += "The model's score distributions support fair outcomes with proper threshold tuning."
+        else:
+            explanation += "<strong>Overall Assessment: MODERATE THRESHOLD DEPENDENCY</strong><br>"
+            explanation += "Threshold choice affects fairness, but improvements are limited. "
+            explanation += "You can make incremental gains through threshold optimization, but significant disparities may remain."
+
+        # Current threshold comparison
+        current_idx = np.argmin(np.abs(df["threshold"] - 0.5))
+        current_tpr_gap = df.iloc[current_idx]["TPR_gap"]
+        improvement_potential = ((current_tpr_gap - min_tpr_gap) / current_tpr_gap * 100) if current_tpr_gap > 0 else 0
+
+        if improvement_potential > 20:
+            explanation += f"<br><br><strong>Actionable Finding:</strong> Switching from the standard 0.5 threshold to the optimal threshold "
+            explanation += f"could reduce TPR disparity by {improvement_potential:.1f}%. This is a significant, easily achievable improvement."
+
+        return explanation
+
+    def generate_visualizations(self, reference_group, threshold_analysis):
         visualizations = {}
 
         df = self.audit_table()
@@ -437,6 +698,54 @@ class EnhancedFairnessAuditor:
         plt.tight_layout()
         visualizations['calibration_chart'] = self._fig_to_base64(fig)
         plt.close()
+
+        # NEW: Chart 3: Threshold Sensitivity Visualization
+        if threshold_analysis and 'threshold_sweep' in threshold_analysis:
+            fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+            threshold_df = pd.DataFrame(threshold_analysis['threshold_sweep'])
+
+            metrics_to_plot = [
+                ('TPR_gap', 'TPR Gap (Equal Opportunity)', '#e74c3c'),
+                ('FPR_gap', 'FPR Gap (Equal Odds Component)', '#3498db'),
+                ('DP_gap', 'Demographic Parity Gap', '#f39c12'),
+                ('Accuracy_gap', 'Accuracy Gap', '#9b59b6')
+            ]
+
+            for idx, (metric, title, color) in enumerate(metrics_to_plot):
+                ax = axes[idx // 2, idx % 2]
+
+                ax.plot(threshold_df['threshold'], threshold_df[metric],
+                        color=color, linewidth=2.5, marker='o', markersize=4)
+
+                # Mark minimum point
+                min_idx = threshold_df[metric].idxmin()
+                min_val = threshold_df.loc[min_idx, metric]
+                min_thresh = threshold_df.loc[min_idx, 'threshold']
+
+                ax.scatter([min_thresh], [min_val], color='green', s=200,
+                           marker='*', edgecolors='black', linewidths=2, zorder=5,
+                           label=f'Min gap: {min_val:.4f} @ t={min_thresh:.2f}')
+
+                # Mark current threshold (0.5)
+                current_idx = np.argmin(np.abs(threshold_df['threshold'] - 0.5))
+                current_val = threshold_df.loc[current_idx, metric]
+                ax.scatter([0.5], [current_val], color='red', s=150,
+                           marker='D', edgecolors='black', linewidths=2, zorder=5,
+                           label=f'Current (0.5): {current_val:.4f}')
+
+                ax.axhline(y=0.05, color='gray', linestyle='--', linewidth=1.5,
+                           alpha=0.7, label='Fairness threshold (0.05)')
+
+                ax.set_title(title, fontsize=13, fontweight='bold', pad=10)
+                ax.set_xlabel('Decision Threshold', fontsize=11, fontweight='bold')
+                ax.set_ylabel('Gap Value', fontsize=11, fontweight='bold')
+                ax.grid(True, alpha=0.3, linestyle='--')
+                ax.legend(loc='best', fontsize=9)
+                ax.set_xlim([threshold_df['threshold'].min() - 0.05, threshold_df['threshold'].max() + 0.05])
+
+            plt.tight_layout()
+            visualizations['threshold_sensitivity'] = self._fig_to_base64(fig)
+            plt.close()
 
         return visualizations
 
@@ -539,6 +848,36 @@ class EnhancedFairnessAuditor:
                     "interpretation": "KS < 0.1 = similar distributions | KS 0.1-0.2 = moderate difference | KS > 0.2 = large systematic difference",
                     "what_it_means": "High KS means upstream bias in features or model patterns, not just threshold effects",
                     "example": "KS = 0.35 means Group A's scores are shifted substantially higher than Group B's - evidence of fundamental bias"
+                },
+                "Conditional KS (by outcome class)": {
+                    "formula": "Separate KS tests for y=1 and y=0 cases",
+                    "layman": "Instead of comparing all scores, this separates positive and negative cases. Do groups get similar scores when they HAVE the condition? What about when they DON'T?",
+                    "interpretation": "Reveals WHERE in the outcome space bias exists - in scoring positives, negatives, or both",
+                    "what_it_means": "Separates representation bias from label imbalance. High conditional KS for positives affects TPR fairness; for negatives affects FPR fairness",
+                    "example": "Conditional KS (positive class) = 0.30 means when patients have the disease, different groups receive very different probability scores"
+                }
+            },
+            "Threshold Analysis Metrics": {
+                "Fairness Envelope (Feasible Region)": {
+                    "formula": "min_t [TPR gap(t)], min_t [FPR gap(t)], min_t [DP gap(t)]",
+                    "layman": "What's the BEST fairness you can possibly achieve by adjusting the decision threshold? Is fairness even achievable?",
+                    "interpretation": "If minimum gap is still large (>0.05), no threshold can fix fairness - it's structural",
+                    "what_it_means": "This is the post-hoc impossibility test. Tells you if threshold optimization can help or if you need to retrain the model",
+                    "example": "Min TPR gap = 0.18 means even at the optimal threshold, groups differ by 18% - threshold adjustment won't solve this"
+                },
+                "Threshold-Averaged Fairness": {
+                    "formula": "∫[gap(t)]dt over all thresholds",
+                    "layman": "Instead of measuring fairness at one threshold (like 0.5), what's the AVERAGE fairness across all possible thresholds?",
+                    "interpretation": "Removes arbitrary threshold choice. Measures threshold-invariant unfairness",
+                    "what_it_means": "If this is high, the model is fundamentally unfair regardless of where you draw the decision line",
+                    "example": "Avg TPR gap = 0.12 means on average across all thresholds, groups differ by 12% in detection rates"
+                },
+                "Fairness Stability Index (FSI)": {
+                    "formula": "max |d(gap)/dt| - maximum slope of fairness curve",
+                    "layman": "How much does fairness change when you tweak the threshold slightly? Is fairness FRAGILE?",
+                    "interpretation": "FSI > 0.5 = highly unstable; FSI < 0.2 = stable fairness",
+                    "what_it_means": "High FSI is a deployment risk. Small threshold drift in production can cause large fairness degradation",
+                    "example": "FSI = 0.8 means a 0.01 threshold change can cause 0.8% fairness swing - very fragile system"
                 }
             }
         }
@@ -558,14 +897,14 @@ class EnhancedFairnessAuditor:
         # KNN Consistency
         knnc = self.compute_knn_consistency()
 
-        # Score distribution
+        # Score distribution (with conditional KS)
         ks = self.score_distribution_disparity()
 
-        # Threshold analysis
-        threshold_data = self.threshold_volatility()
+        # NEW: Comprehensive threshold analysis
+        threshold_analysis = self.comprehensive_threshold_analysis()
 
-        # Visualizations
-        visualizations = self.generate_visualizations(reference_group)
+        # Visualizations (now includes threshold sensitivity chart)
+        visualizations = self.generate_visualizations(reference_group, threshold_analysis)
 
         # Risk assessment
         worst_case_disparity = norms["Worst-case disparity (L∞)"]
@@ -587,7 +926,7 @@ class EnhancedFairnessAuditor:
             "fairness_metrics": fairness_metrics,
             "knn_consistency": knnc,
             "score_distribution": ks,
-            "threshold_analysis": threshold_data,
+            "threshold_analysis": threshold_analysis,  # NEW: Comprehensive analysis
             "visualizations": visualizations,
             "metric_glossary": self._get_metric_glossary(),
             "risk_assessment": {
