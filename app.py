@@ -178,7 +178,7 @@ class EnhancedFairnessAuditor:
     def disparity_metrics(self):
         df = self.audit_table()
         gaps = {
-            "Accuracy Gap": df["positive_rate"].max() - df["positive_rate"].min(),
+            "Positive Rate Gap": df["positive_rate"].max() - df["positive_rate"].min(),
             "TPR Gap (Equal Opportunity)": df["recall_tpr"].max() - df["recall_tpr"].min(),
             "FPR Gap": df["fpr"].max() - df["fpr"].min(),
             "Accuracy Gap": df["accuracy"].max() - df["accuracy"].min(),
@@ -205,43 +205,72 @@ class EnhancedFairnessAuditor:
 
     def _compute_conditional_ks(self):
         """
-        NEW: Prevalence-Normalized Score Alignment
-        Compares score distributions separately for y=1 and y=0
+        Prevalence-Normalized Score Alignment - compares score distributions separately for y=1 and y=0
         """
         results = {
             "positive_class": [],
             "negative_class": []
         }
 
-        for i, g1 in enumerate(self.groups):
-            for g2 in self.groups[i + 1:]:
-                # Scores for positive class (y=1)
-                s1_pos = self.y_prob[(self.protected == g1) & (self.y_true == 1)]
-                s2_pos = self.y_prob[(self.protected == g2) & (self.y_true == 1)]
+        ref_group = str(self.audit_table()['error_rate'].idxmin())
 
-                # Scores for negative class (y=0)
-                s1_neg = self.y_prob[(self.protected == g1) & (self.y_true == 0)]
-                s2_neg = self.y_prob[(self.protected == g2) & (self.y_true == 0)]
+        for g in self.groups:
+            if str(g) == ref_group:
+                continue
 
-                if len(s1_pos) > 0 and len(s2_pos) > 0:
-                    ks_pos, p_pos = ks_2samp(s1_pos, s2_pos)
-                    results["positive_class"].append({
-                        'group1': str(g1),
-                        'group2': str(g2),
-                        'ks_statistic': float(ks_pos),
-                        'p_value': float(p_pos),
-                        'interpretation': self._interpret_conditional_ks(ks_pos, "positive")
-                    })
+            g_str = str(g)
 
-                if len(s1_neg) > 0 and len(s2_neg) > 0:
-                    ks_neg, p_neg = ks_2samp(s1_neg, s2_neg)
-                    results["negative_class"].append({
-                        'group1': str(g1),
-                        'group2': str(g2),
-                        'ks_statistic': float(ks_neg),
-                        'p_value': float(p_neg),
-                        'interpretation': self._interpret_conditional_ks(ks_neg, "negative")
-                    })
+            # Scores for positive class (y=1)
+            s_ref_pos = self.y_prob[(self.protected == ref_group) & (self.y_true == 1)]
+            s_g_pos = self.y_prob[(self.protected == g) & (self.y_true == 1)]
+
+            # Scores for negative class (y=0)
+            s_ref_neg = self.y_prob[(self.protected == ref_group) & (self.y_true == 0)]
+            s_g_neg = self.y_prob[(self.protected == g) & (self.y_true == 0)]
+
+            if len(s_ref_pos) > 0 and len(s_g_pos) > 0:
+                ks_pos, p_pos = ks_2samp(s_ref_pos, s_g_pos)
+
+                # Determine which group is more confident
+                mean_ref = np.mean(s_ref_pos)
+                mean_g = np.mean(s_g_pos)
+                more_confident = ref_group if mean_ref > mean_g else g_str
+                confidence_diff = abs(mean_ref - mean_g)
+
+                results["positive_class"].append({
+                    'group': g_str,
+                    'reference': ref_group,
+                    'ks_statistic': float(ks_pos),
+                    'p_value': float(p_pos),
+                    'mean_prob_group': float(mean_g),
+                    'mean_prob_reference': float(mean_ref),
+                    'more_confident_group': more_confident,
+                    'confidence_difference': float(confidence_diff),
+                    'interpretation': self._interpret_conditional_ks(ks_pos, "positive", more_confident,
+                                                                     confidence_diff)
+                })
+
+            if len(s_ref_neg) > 0 and len(s_g_neg) > 0:
+                ks_neg, p_neg = ks_2samp(s_ref_neg, s_g_neg)
+
+                # Determine which group is more confident (in negative predictions, lower is more confident it's negative)
+                mean_ref = np.mean(s_ref_neg)
+                mean_g = np.mean(s_g_neg)
+                more_confident = ref_group if mean_ref < mean_g else g_str
+                confidence_diff = abs(mean_ref - mean_g)
+
+                results["negative_class"].append({
+                    'group': g_str,
+                    'reference': ref_group,
+                    'ks_statistic': float(ks_neg),
+                    'p_value': float(p_neg),
+                    'mean_prob_group': float(mean_g),
+                    'mean_prob_reference': float(mean_ref),
+                    'more_confident_group': more_confident,
+                    'confidence_difference': float(confidence_diff),
+                    'interpretation': self._interpret_conditional_ks(ks_neg, "negative", more_confident,
+                                                                     confidence_diff)
+                })
 
         # Summary
         max_ks_pos = max([x['ks_statistic'] for x in results["positive_class"]]) if results["positive_class"] else 0.0
@@ -255,48 +284,47 @@ class EnhancedFairnessAuditor:
 
         return results
 
-    def _interpret_conditional_ks(self, ks, class_type):
-        """Interpret conditional KS test"""
+    def _interpret_conditional_ks(self, ks, class_type, more_confident_group, conf_diff):
+        """Interpret conditional KS test with confidence information"""
         if ks < 0.1:
-            return f"Similar score distributions for {class_type} cases - model scores this outcome class consistently across groups"
+            return f"Similar confidence distributions for {class_type} cases across groups"
         elif ks < 0.2:
-            return f"Moderate difference in {class_type} class scores - some systematic variation in how the model scores this outcome"
+            return f"Moderate confidence disparity: {more_confident_group} receives {conf_diff:.3f} higher average probability for {class_type} cases"
         else:
-            return f"Large difference in {class_type} class scores - model systematically assigns different probabilities to this outcome across groups"
+            return f"Large confidence disparity: {more_confident_group} systematically receives {conf_diff:.3f} higher probabilities for {class_type} cases"
 
     def _interpret_conditional_ks_summary(self, max_ks_pos, max_ks_neg):
         """Overall interpretation of conditional KS results"""
-        explanation = "<strong>What conditional KS tests reveal:</strong> By separating positive (y=1) and negative (y=0) cases, we can pinpoint where bias exists in the model's score distributions.<br><br>"
+        explanation = "<strong>Understanding Confidence Disparities:</strong> This analysis examines the model's <em>confidence levels</em> (predicted probabilities) for each group, even when the actual diagnostic outcome is the same. Large disparities indicate the model is systematically more or less confident about certain groups, which can lead to unfair treatment when thresholds are applied.<br><br>"
 
         if max_ks_pos > 0.2 and max_ks_neg > 0.2:
-            explanation += f"<strong>Finding:</strong> Both positive and negative cases show large distributional differences across groups (KS = {max_ks_pos:.3f} and {max_ks_neg:.3f}). "
-            explanation += "This indicates pervasive bias—the model treats groups differently regardless of their actual outcome. "
-            explanation += "This represents the most severe form of distributional unfairness."
+            explanation += f"<strong>Finding:</strong> Both positive (diseased) and negative (healthy) cases show large confidence distribution differences across groups (KS = {max_ks_pos:.3f} and {max_ks_neg:.3f}). "
+            explanation += "Even when patients have the same diagnostic outcome, the model assigns systematically different probability scores to different groups. "
+            explanation += "This indicates pervasive distributional bias in the learned representations—the model 'thinks differently' about groups regardless of their actual health status."
         elif max_ks_pos > 0.2:
-            explanation += f"<strong>Finding:</strong> Large differences in scores for positive cases only (KS = {max_ks_pos:.3f}). "
-            explanation += "The model systematically assigns different probabilities to groups when they have the condition. "
-            explanation += "This directly impacts True Positive Rate fairness and equal opportunity."
+            explanation += f"<strong>Finding:</strong> Large confidence disparities for positive (diseased) cases only (KS = {max_ks_pos:.3f}). "
+            explanation += "When patients actually have the condition, the model assigns systematically different confidence levels to different groups. "
+            explanation += "This directly impacts equal opportunity and can cause some groups to be diagnosed with less certainty."
         elif max_ks_neg > 0.2:
-            explanation += f"<strong>Finding:</strong> Large differences in scores for negative cases only (KS = {max_ks_neg:.3f}). "
-            explanation += "The model systematically assigns different probabilities to groups when they don't have the condition. "
-            explanation += "This directly impacts False Positive Rate fairness."
+            explanation += f"<strong>Finding:</strong> Large confidence disparities for negative (healthy) cases only (KS = {max_ks_neg:.3f}). "
+            explanation += "When patients are actually healthy, the model assigns systematically different confidence levels to different groups. "
+            explanation += "This can lead to different false positive rates across groups."
         elif max_ks_pos > 0.1 or max_ks_neg > 0.1:
-            explanation += f"<strong>Finding:</strong> Moderate distributional differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
-            explanation += "Some systematic scoring patterns differ across groups, though not severely."
+            explanation += f"<strong>Finding:</strong> Moderate confidence distribution differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
+            explanation += "Some systematic confidence patterns differ across groups, though not severely."
         else:
-            explanation += f"<strong>Finding:</strong> Minimal distributional differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
-            explanation += "The model produces similar score distributions across groups for both outcomes. "
+            explanation += f"<strong>Finding:</strong> Minimal confidence distribution differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
+            explanation += "The model produces similar confidence levels across groups for both outcomes. "
             explanation += "Any fairness issues are more likely due to threshold choice than fundamental distributional bias."
 
         return explanation
 
     def comprehensive_threshold_analysis(self, thresholds=np.linspace(0.1, 0.9, 17)):
         """
-        NEW: Complete threshold-aware fairness analysis with 4 key components:
-        1. Fairness Envelope (feasible region)
-        2. Threshold-Averaged Fairness
-        3. Fairness Stability Index
-        4. Traditional threshold sweep
+        Complete threshold-aware fairness analysis:
+        1. Threshold-Averaged Fairness
+        2. Fairness Stability Index
+        3. Traditional threshold sweep
         """
         original_pred = self.y_pred.copy()
 
@@ -309,113 +337,78 @@ class EnhancedFairnessAuditor:
                 "threshold": float(t),
                 "TPR_gap": float(gaps["TPR Gap (Equal Opportunity)"]),
                 "FPR_gap": float(gaps["FPR Gap"]),
-                "Accuracy_gap": float(gaps["Accuracy Gap"]),
+                "Positive_rate_gap": float(gaps["Positive Rate Gap"]),
                 "Accuracy_gap": float(gaps["Accuracy Gap"])
             })
 
         df = pd.DataFrame(threshold_data)
 
-        # 1. FAIRNESS ENVELOPE - Find minimum achievable disparities
+        # Find minimum achievable disparities
         min_tpr_gap = df["TPR_gap"].min()
         min_fpr_gap = df["FPR_gap"].min()
-        min_accuracy_gap = df["Accuracy_gap"].min()
+        min_pos_rate_gap = df["Positive_rate_gap"].min()
 
         threshold_at_min_tpr = df.loc[df["TPR_gap"].idxmin(), "threshold"]
         threshold_at_min_fpr = df.loc[df["FPR_gap"].idxmin(), "threshold"]
-        threshold_at_min_accuracy = df.loc[df["Accuracy_gap"].idxmin(), "threshold"]
+        threshold_at_min_pos_rate = df.loc[df["Positive_rate_gap"].idxmin(), "threshold"]
 
-        # Check feasibility (can any threshold achieve "fair" performance?)
-        fairness_threshold = 0.05  # Common fairness tolerance
-        fairness_feasible = {
-            "tpr_feasible": bool(min_tpr_gap < fairness_threshold),
-            "fpr_feasible": bool(min_fpr_gap < fairness_threshold),
-            "dp_feasible": bool(min_accuracy_gap < fairness_threshold),
-            "any_metric_feasible": bool(
-                min_tpr_gap < fairness_threshold or min_fpr_gap < fairness_threshold or min_accuracy_gap < fairness_threshold)
-        }
-
-        # 2. THRESHOLD-AVERAGED FAIRNESS - Integral over threshold space
-        # Use trapezoidal integration
+        # THRESHOLD-AVERAGED FAIRNESS - Integral over threshold space
         t_range = thresholds[-1] - thresholds[0]
         avg_tpr_gap = float(np.trapz(df["TPR_gap"], df["threshold"]) / t_range)
         avg_fpr_gap = float(np.trapz(df["FPR_gap"], df["threshold"]) / t_range)
-        avg_accuracy_gap = float(np.trapz(df["Accuracy_gap"], df["threshold"]) / t_range)
+        avg_pos_rate_gap = float(np.trapz(df["Positive_rate_gap"], df["threshold"]) / t_range)
 
-        # 3. FAIRNESS STABILITY INDEX - Maximum slope (rate of change)
+        # FAIRNESS STABILITY INDEX - Maximum slope (rate of change)
         tpr_slopes = np.abs(np.diff(df["TPR_gap"]) / np.diff(df["threshold"]))
         fpr_slopes = np.abs(np.diff(df["FPR_gap"]) / np.diff(df["threshold"]))
-        accuracy_slopes = np.abs(np.diff(df["Accuracy_gap"]) / np.diff(df["threshold"]))
+        pos_rate_slopes = np.abs(np.diff(df["Positive_rate_gap"]) / np.diff(df["threshold"]))
 
         fsi_tpr = float(np.max(tpr_slopes)) if len(tpr_slopes) > 0 else 0.0
         fsi_fpr = float(np.max(fpr_slopes)) if len(fpr_slopes) > 0 else 0.0
-        fsi_accuracy = float(np.max(accuracy_slopes)) if len(accuracy_slopes) > 0 else 0.0
+        fsi_pos_rate = float(np.max(pos_rate_slopes)) if len(pos_rate_slopes) > 0 else 0.0
 
         # Restore original predictions
         self.y_pred = original_pred
 
         return {
             "threshold_sweep": df.to_dict('records'),
-            "fairness_envelope": {
+            "best_thresholds": {
                 "min_tpr_gap": float(min_tpr_gap),
                 "min_fpr_gap": float(min_fpr_gap),
-                "min_accuracy_gap": float(min_accuracy_gap),
+                "min_pos_rate_gap": float(min_pos_rate_gap),
                 "threshold_at_min_tpr": float(threshold_at_min_tpr),
                 "threshold_at_min_fpr": float(threshold_at_min_fpr),
-                "threshold_at_min_accuracy": float(threshold_at_min_accuracy),
-                "fairness_feasible": fairness_feasible,
-                "interpretation": self._interpret_fairness_envelope(
-                    min_tpr_gap, min_fpr_gap, min_accuracy_gap, fairness_feasible,
-                    threshold_at_min_tpr, threshold_at_min_fpr, threshold_at_min_accuracy
-                )
+                "threshold_at_min_pos_rate": float(threshold_at_min_pos_rate)
             },
             "threshold_averaged_fairness": {
                 "avg_tpr_gap": avg_tpr_gap,
                 "avg_fpr_gap": avg_fpr_gap,
-                "avg_accuracy_gap": avg_accuracy_gap,
+                "avg_pos_rate_gap": avg_pos_rate_gap,
                 "interpretation": self._interpret_threshold_averaged_fairness(
-                    avg_tpr_gap, avg_fpr_gap, avg_accuracy_gap
+                    avg_tpr_gap, avg_fpr_gap, avg_pos_rate_gap
                 )
             },
             "fairness_stability_index": {
                 "fsi_tpr": fsi_tpr,
                 "fsi_fpr": fsi_fpr,
-                "fsi_accuracy": fsi_accuracy,
+                "fsi_pos_rate": fsi_pos_rate,
                 "interpretation": self._interpret_fairness_stability(
-                    fsi_tpr, fsi_fpr, fsi_accuracy
+                    fsi_tpr, fsi_fpr, fsi_pos_rate
                 )
             },
             "overall_threshold_interpretation": self._interpret_overall_threshold_analysis(
-                df, min_tpr_gap, fairness_feasible, fsi_tpr
+                df, min_tpr_gap, fsi_tpr
             )
         }
 
-    def _interpret_fairness_envelope(self, min_tpr, min_fpr, min_accuracy, feasibility, thresh_tpr, thresh_fpr,
-                                     thresh_accuracy):
-        """Interpret the feasible fairness region"""
-        explanation = f"<strong>Best achievable fairness:</strong><br>"
-        explanation += f"• TPR gap: {min_tpr:.4f} at threshold {thresh_tpr:.2f}<br>"
-        explanation += f"• FPR gap: {min_fpr:.4f} at threshold {thresh_fpr:.2f}<br>"
-        explanation += f"• Accuracy gap: {min_accuracy:.4f} at threshold {thresh_accuracy:.2f}<br><br>"
-
-        if not feasibility["any_metric_feasible"]:
-            explanation += "No threshold achieves acceptable fairness (gap < 0.05). "
-            explanation += "This indicates structural bias in the score distributions. "
-            explanation += "Threshold tuning alone cannot fix this—the model needs retraining with debiasing techniques."
-        elif feasibility["tpr_feasible"] and feasibility["fpr_feasible"]:
-            explanation += "Fairness is achievable through threshold optimization for multiple metrics."
-        else:
-            explanation += "Fairness is achievable for some metrics but not others, reflecting fundamental fairness tradeoffs."
-
-        return explanation
-
-    def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr, avg_accuracy):
+    def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr, avg_pos_rate):
         """Interpret threshold-invariant fairness metrics"""
         explanation = f"<strong>Average gaps across all thresholds:</strong><br>"
-        explanation += f"• TPR: {avg_tpr:.4f} | FPR: {avg_fpr:.4f} | Accuracy: {avg_accuracy:.4f}<br><br>"
+        explanation += f"• TPR: {avg_tpr:.4f} | FPR: {avg_fpr:.4f} | Positive Rate: {avg_pos_rate:.4f}<br><br>"
 
-        max_avg = max(avg_tpr, avg_fpr, avg_accuracy)
+        max_avg = max(avg_tpr, avg_fpr, avg_pos_rate)
         if max_avg > 0.15:
-            explanation += "High threshold-invariant unfairness. The model shows substantial disparities across the entire threshold range."
+            explanation += "High threshold-invariant unfairness. The model shows substantial disparities across the entire threshold range, suggesting fundamental distributional differences in learned confidence patterns."
         elif max_avg > 0.08:
             explanation += "Moderate threshold-invariant unfairness. Noticeable fairness gaps persist on average, though specific thresholds may improve performance."
         else:
@@ -423,48 +416,36 @@ class EnhancedFairnessAuditor:
 
         return explanation
 
-    def _interpret_fairness_stability(self, fsi_tpr, fsi_fpr, fsi_accuracy):
+    def _interpret_fairness_stability(self, fsi_tpr, fsi_fpr, fsi_pos_rate):
         """Interpret fairness stability index"""
         explanation = f"<strong>Maximum rate of fairness change:</strong><br>"
-        explanation += f"• TPR: {fsi_tpr:.4f} | FPR: {fsi_fpr:.4f} | Accuracy: {fsi_accuracy:.4f}<br><br>"
+        explanation += f"• TPR: {fsi_tpr:.4f} | FPR: {fsi_fpr:.4f} | Positive Rate: {fsi_pos_rate:.4f}<br><br>"
 
-        max_fsi = max(fsi_tpr, fsi_fpr, fsi_accuracy)
+        max_fsi = max(fsi_tpr, fsi_fpr, fsi_pos_rate)
         if max_fsi > 0.5:
             explanation += "High sensitivity to threshold changes. "
-            explanation += "Fairness appears dependent on a specific threshold rather than being consistently fair across the score distribution. "
-            explanation += "This suggests underlying unfairness that happens to be masked at certain thresholds. "
-            explanation += "The model may not generalize fairly to new data with different score distributions."
+            explanation += "Fairness varies dramatically with threshold choice, suggesting the model's confidence distributions are fundamentally different across groups. "
+            explanation += "This indicates that apparent fairness at certain thresholds may be coincidental rather than reflecting truly fair learned representations."
         elif max_fsi > 0.2:
-            explanation += "Moderate threshold sensitivity. Fairness varies with threshold choice, suggesting some underlying distributional disparities."
+            explanation += "Moderate threshold sensitivity. Fairness varies with threshold choice, suggesting some underlying distributional disparities in model confidence."
         else:
-            explanation += "Low threshold sensitivity. Fairness remains stable across thresholds, indicating more consistent fair treatment."
+            explanation += "Low threshold sensitivity. Fairness remains stable across thresholds, indicating more consistent confidence patterns across groups."
 
         return explanation
 
-    def _interpret_overall_threshold_analysis(self, df, min_tpr_gap, feasibility, fsi_tpr):
+    def _interpret_overall_threshold_analysis(self, df, min_tpr_gap, fsi_tpr):
         """Synthesize all threshold analysis components"""
         # Determine overall assessment
-        if not feasibility["any_metric_feasible"]:
-            explanation = "<strong>Assessment: Structural Unfairness</strong><br>"
-            explanation += "No threshold achieves acceptable fairness. The score distributions themselves are biased. Threshold optimization cannot fix this."
-        elif fsi_tpr > 0.5:
+        if fsi_tpr > 0.5:
             explanation = "<strong>Assessment: High Threshold Sensitivity</strong><br>"
-            explanation += "Fairness varies dramatically with threshold choice, suggesting the model is not consistently fair across its score distribution. "
-            explanation += "This may indicate that apparent fairness at certain thresholds is coincidental rather than reflecting truly fair learned patterns."
+            explanation += "Fairness varies dramatically with threshold choice. This suggests the model's learned confidence distributions are fundamentally different across groups—the model assigns systematically different probability scores even when outcomes are the same. "
+            explanation += "Apparent fairness at certain thresholds may be coincidental rather than reflecting truly fair learned patterns."
         elif min_tpr_gap < 0.05:
             explanation = "<strong>Assessment: Threshold-Optimizable</strong><br>"
-            explanation += "Fairness is achievable through threshold selection. The model's score distributions support fair outcomes with proper calibration."
+            explanation += "While confidence distributions show some differences, fairness is achievable through threshold selection. The model's probability assignments support fair outcomes with proper calibration."
         else:
-            explanation = "<strong>Assessment: Moderate Threshold Dependency</strong><br>"
-            explanation += "Threshold choice affects fairness, but significant disparities may remain even at optimal thresholds."
-
-        # Current threshold comparison
-        current_idx = np.argmin(np.abs(df["threshold"] - 0.5))
-        current_tpr_gap = df.iloc[current_idx]["TPR_gap"]
-        improvement_potential = ((current_tpr_gap - min_tpr_gap) / current_tpr_gap * 100) if current_tpr_gap > 0 else 0
-
-        if improvement_potential > 20:
-            explanation += f"<br><br><strong>Opportunity:</strong> Optimizing the threshold could reduce TPR disparity by {improvement_potential:.1f}%."
+            explanation = "<strong>Assessment: Moderate Distributional Differences</strong><br>"
+            explanation += "Threshold choice affects fairness, but significant confidence disparities remain even at optimal thresholds. This suggests underlying differences in how the model represents different groups."
 
         return explanation
 
@@ -516,7 +497,7 @@ class EnhancedFairnessAuditor:
         visualizations['group_performance'] = self._fig_to_base64(fig)
         plt.close()
 
-        # Chart 2: Calibration Comparison
+        # Chart 2: Calibration Comparison (moved to threshold analysis)
         fig, ax = plt.subplots(figsize=(10, 6))
 
         groups_list = list(df.index)
@@ -533,7 +514,8 @@ class EnhancedFairnessAuditor:
 
         ax.set_xlabel('Group', fontsize=12, fontweight='bold')
         ax.set_ylabel('Probability', fontsize=12, fontweight='bold')
-        ax.set_title('Calibration: Predicted vs Actual Positive Rates', fontsize=14, fontweight='bold', pad=15)
+        ax.set_title('Calibration: Predicted Probabilities vs Actual Prevalence', fontsize=14, fontweight='bold',
+                     pad=15)
         ax.set_xticks(x_pos)
         ax.set_xticklabels(groups_list, rotation=45, ha='right')
         ax.legend(fontsize=10)
@@ -543,7 +525,7 @@ class EnhancedFairnessAuditor:
         visualizations['calibration_chart'] = self._fig_to_base64(fig)
         plt.close()
 
-        # NEW: Chart 3: Threshold Sensitivity Visualization
+        # Chart 3: Threshold Sensitivity Visualization
         if threshold_analysis and 'threshold_sweep' in threshold_analysis:
             fig, axes = plt.subplots(2, 2, figsize=(14, 10))
             threshold_df = pd.DataFrame(threshold_analysis['threshold_sweep'])
@@ -551,7 +533,7 @@ class EnhancedFairnessAuditor:
             metrics_to_plot = [
                 ('TPR_gap', 'TPR Gap (Equal Opportunity)', '#e74c3c'),
                 ('FPR_gap', 'FPR Gap (Equal Odds Component)', '#3498db'),
-                ('Accuracy_gap', 'Accuracy Gap', '#f39c12'),
+                ('Positive_rate_gap', 'Positive Rate Gap (Demographic Parity)', '#f39c12'),
                 ('Accuracy_gap', 'Accuracy Gap', '#9b59b6')
             ]
 
@@ -568,7 +550,7 @@ class EnhancedFairnessAuditor:
 
                 ax.scatter([min_thresh], [min_val], color='green', s=200,
                            marker='*', edgecolors='black', linewidths=2, zorder=5,
-                           label=f'Min gap: {min_val:.4f} @ t={min_thresh:.2f}')
+                           label=f'Best: {min_val:.4f} @ t={min_thresh:.2f}')
 
                 # Mark current threshold (0.5)
                 current_idx = np.argmin(np.abs(threshold_df['threshold'] - 0.5))
@@ -591,7 +573,60 @@ class EnhancedFairnessAuditor:
             visualizations['threshold_sensitivity'] = self._fig_to_base64(fig)
             plt.close()
 
+        # NEW: Pairwise confidence distribution comparisons for y=0
+        visualizations['confidence_dist_negative'] = self._create_pairwise_confidence_charts(reference_group, outcome=0)
+
+        # NEW: Pairwise confidence distribution comparisons for y=1
+        visualizations['confidence_dist_positive'] = self._create_pairwise_confidence_charts(reference_group, outcome=1)
+
         return visualizations
+
+    def _create_pairwise_confidence_charts(self, reference_group, outcome):
+        """Create pairwise confidence distribution comparison charts"""
+        charts = {}
+
+        for g in self.groups:
+            if str(g) == reference_group:
+                continue
+
+            g_str = str(g)
+
+            # Get scores for the specific outcome
+            s_ref = self.y_prob[(self.protected == reference_group) & (self.y_true == outcome)]
+            s_g = self.y_prob[(self.protected == g) & (self.y_true == outcome)]
+
+            if len(s_ref) == 0 or len(s_g) == 0:
+                continue
+
+            # Create figure
+            fig, ax = plt.subplots(figsize=(10, 6))
+
+            # Plot histograms
+            bins = np.linspace(0, 1, 30)
+            ax.hist(s_ref, bins=bins, alpha=0.5, label=f'{reference_group} (mean={np.mean(s_ref):.3f})',
+                    color='#3498db', edgecolor='black', linewidth=1.2)
+            ax.hist(s_g, bins=bins, alpha=0.5, label=f'{g_str} (mean={np.mean(s_g):.3f})',
+                    color='#e74c3c', edgecolor='black', linewidth=1.2)
+
+            # Add mean lines
+            ax.axvline(np.mean(s_ref), color='#3498db', linestyle='--', linewidth=2,
+                       label=f'{reference_group} mean')
+            ax.axvline(np.mean(s_g), color='#e74c3c', linestyle='--', linewidth=2,
+                       label=f'{g_str} mean')
+
+            outcome_label = "Diseased (y=1)" if outcome == 1 else "Healthy (y=0)"
+            ax.set_xlabel('Predicted Probability', fontsize=12, fontweight='bold')
+            ax.set_ylabel('Frequency', fontsize=12, fontweight='bold')
+            ax.set_title(f'Confidence Distribution for {outcome_label} Cases\n{g_str} vs {reference_group}',
+                         fontsize=14, fontweight='bold', pad=15)
+            ax.legend(loc='best', fontsize=10)
+            ax.grid(True, alpha=0.3, linestyle='--')
+
+            plt.tight_layout()
+            charts[g_str] = self._fig_to_base64(fig)
+            plt.close()
+
+        return charts
 
     def _fig_to_base64(self, fig):
         buf = io.BytesIO()
@@ -671,13 +706,6 @@ class EnhancedFairnessAuditor:
                     "ideal": "0.0 - same error profile",
                     "example": "AAOD = 0.12 means groups differ by average of 12% across error types"
                 },
-                "KNNC (k-Nearest Neighbors Consistency)": {
-                    "formula": "Agreement in predictions for similar individuals across groups",
-                    "layman": "Do patients with similar characteristics get similar predictions regardless of their group?",
-                    "ideal": "High consistency (>0.9)",
-                    "fairness_meaning": "The model applies the same decision rules to everyone, not different rules per group",
-                    "example": "KNNC disparity = 0.20 means similar patients in different groups get very different predictions"
-                },
                 "BR (Balance Ratio)": {
                     "formula": "Sample size of Group A ÷ Sample size of Group B",
                     "layman": "How balanced is the dataset between groups?",
@@ -688,40 +716,33 @@ class EnhancedFairnessAuditor:
             "Distribution Metrics": {
                 "KS Statistic (Kolmogorov-Smirnov)": {
                     "formula": "Maximum vertical distance between cumulative distribution functions",
-                    "layman": "How different are the probability score distributions between groups? Does one group systematically get higher/lower scores?",
-                    "interpretation": "KS < 0.1 = similar distributions | KS 0.1-0.2 = moderate difference | KS > 0.2 = large systematic difference",
-                    "what_it_means": "High KS means upstream bias in features or model patterns, not just threshold effects",
-                    "example": "KS = 0.35 means Group A's scores are shifted substantially higher than Group B's - evidence of fundamental bias"
+                    "layman": "How different are the model's confidence levels (predicted probabilities) between groups for cases with the same outcome?",
+                    "interpretation": "KS < 0.1 = similar confidence | KS 0.1-0.2 = moderate confidence disparity | KS > 0.2 = large systematic confidence difference",
+                    "what_it_means": "High KS means the model is systematically more or less confident about certain groups, even when their actual outcomes are identical. This reveals bias in learned representations.",
+                    "example": "KS = 0.35 for diseased patients means the model assigns very different probability scores to different groups with the disease"
                 },
                 "Conditional KS (by outcome class)": {
-                    "formula": "Separate KS tests for y=1 and y=0 cases",
-                    "layman": "Instead of comparing all scores, this separates positive and negative cases. Do groups get similar scores when they HAVE the condition? What about when they DON'T?",
-                    "interpretation": "Reveals WHERE in the outcome space bias exists - in scoring positives, negatives, or both",
-                    "what_it_means": "Separates representation bias from label imbalance. High conditional KS for positives affects TPR fairness; for negatives affects FPR fairness",
-                    "example": "Conditional KS (positive class) = 0.30 means when patients have the disease, different groups receive very different probability scores"
+                    "formula": "Separate KS tests for y=1 (diseased) and y=0 (healthy) cases",
+                    "layman": "Do groups receive similar confidence levels when they HAVE the disease? What about when they DON'T have it?",
+                    "interpretation": "Reveals WHERE bias exists in the model's confidence patterns - in scoring diseased patients, healthy patients, or both",
+                    "what_it_means": "High conditional KS for diseased patients affects TPR fairness; for healthy patients affects FPR fairness. This separates representation bias from mere outcome imbalance.",
+                    "example": "Conditional KS (diseased) = 0.30 means when patients have the disease, the model is much more/less confident about certain groups"
                 }
             },
             "Threshold Analysis Metrics": {
-                "Fairness Envelope (Feasible Region)": {
-                    "formula": "min_t [TPR gap(t)], min_t [FPR gap(t)], min_t [DP gap(t)]",
-                    "layman": "What's the BEST fairness you can possibly achieve by adjusting the decision threshold? Is fairness even achievable?",
-                    "interpretation": "If minimum gap is still large (>0.05), no threshold can fix fairness - it's structural",
-                    "what_it_means": "This is the post-hoc impossibility test. Tells you if threshold optimization can help or if you need to retrain the model",
-                    "example": "Min TPR gap = 0.18 means even at the optimal threshold, groups differ by 18% - threshold adjustment won't solve this"
-                },
                 "Threshold-Averaged Fairness": {
                     "formula": "∫[gap(t)]dt over all thresholds",
                     "layman": "Instead of measuring fairness at one threshold (like 0.5), what's the average fairness across all possible thresholds?",
-                    "interpretation": "Removes arbitrary threshold choice. Measures threshold-invariant unfairness",
-                    "what_it_means": "If this is high, the model is fundamentally unfair regardless of where you draw the decision line",
-                    "example": "Avg TPR gap = 0.12 means on average across all thresholds, groups differ by 12% in detection rates"
+                    "interpretation": "Removes arbitrary threshold choice. Measures threshold-invariant unfairness in the probability distributions",
+                    "what_it_means": "If this is high, the model's learned confidence patterns are fundamentally unfair regardless of where you draw the decision line",
+                    "example": "Avg TPR gap = 0.12 means on average across all thresholds, groups differ by 12% in detection rates due to confidence disparities"
                 },
                 "Fairness Stability Index (FSI)": {
                     "formula": "max |d(gap)/dt| - maximum slope of fairness curve",
                     "layman": "How much does fairness change when you tweak the threshold slightly? Is fairness fragile?",
-                    "interpretation": "FSI > 0.5 = highly unstable; FSI < 0.2 = stable fairness",
-                    "what_it_means": "High FSI is a deployment risk. Small threshold drift in production can cause large fairness degradation",
-                    "example": "FSI = 0.8 means a 0.01 threshold change can cause 0.8% fairness swing - very fragile system"
+                    "interpretation": "FSI > 0.5 = highly unstable confidence patterns; FSI < 0.2 = stable fairness",
+                    "what_it_means": "High FSI indicates the model's confidence distributions are fundamentally different across groups. Small threshold changes cause large fairness swings.",
+                    "example": "FSI = 0.8 means a 0.01 threshold change can cause 0.8% fairness swing - confidence patterns differ dramatically across groups"
                 }
             }
         }
@@ -741,10 +762,10 @@ class EnhancedFairnessAuditor:
         # Score distribution (with conditional KS)
         ks = self.score_distribution_disparity()
 
-        # NEW: Comprehensive threshold analysis
+        # Comprehensive threshold analysis
         threshold_analysis = self.comprehensive_threshold_analysis()
 
-        # Visualizations (now includes threshold sensitivity chart)
+        # Visualizations (now includes pairwise confidence distributions)
         visualizations = self.generate_visualizations(reference_group, threshold_analysis)
 
         # Risk assessment
@@ -766,7 +787,7 @@ class EnhancedFairnessAuditor:
             "disparity_norms": {k: float(v) for k, v in norms.items()},
             "fairness_metrics": fairness_metrics,
             "score_distribution": ks,
-            "threshold_analysis": threshold_analysis,  # NEW: Comprehensive analysis
+            "threshold_analysis": threshold_analysis,
             "visualizations": visualizations,
             "metric_glossary": self._get_metric_glossary(),
             "risk_assessment": {
