@@ -491,7 +491,7 @@
     <div class="main-container">
         <div class="header">
             <h1><i class="fas fa-heartbeat"></i> Medical AI Fairness Audit System</h1>
-            <p>Comprehensive fairness analysis</p>
+            <p>Comprehensive fairness analysis with threshold-aware diagnostics</p>
         </div>
 
         <div class="upload-card">
@@ -589,47 +589,19 @@
                 <h3><i class="fas fa-balance-scale-right"></i> Comprehensive Fairness Metrics</h3>
                 <p class="text-muted mb-3">Analyzing group disparities across 10+ standard fairness criteria</p>
 
-                <div class="info-box">
-                    <strong><i class="fas fa-info-circle me-2"></i>How to read these metrics:</strong>
-                    Each metric compares groups pairwise against the reference group. Values closer to 0 indicate fairness.
-                    Positive/negative values show which direction the disparity favors.
-                </div>
+
 
                 <div id="fairnessMetricsContent"></div>
             </div>
 
-            <!-- KNN Consistency Analysis -->
-            <div class="metric-card">
-                <h3><i class="fas fa-project-diagram"></i> k-Nearest Neighbors Consistency (KNNC)</h3>
-
-                <div class="interpretation-text">
-                    <strong><i class="fas fa-question-circle me-2"></i>What KNNC Measures:</strong>
-                    KNNC checks if patients with similar characteristics get similar predictions regardless of which group they belong to.
-                    We look at each patient's 5 nearest neighbors (based on probability scores) and see if they get the same prediction.
-                    High consistency (>90%) means the model applies the same decision rules fairly across groups.
-                    Low consistency suggests different criteria for different groups.
-                </div>
-
-                <div id="knnContent"></div>
-            </div>
-
             <!-- Score Distribution (KS Test) -->
             <div class="metric-card">
-                <h3><i class="fas fa-chart-area"></i> Score Distribution Analysis (Kolmogorov-Smirnov Test)</h3>
+                <h3><i class="fas fa-chart-area"></i> Conditional Score Distribution Analysis</h3>
 
-                <div class="interpretation-text">
-                    <div id="ksExplanation"></div>
-                </div>
-
-                <div id="ksContent"></div>
-
-                <!-- NEW: Conditional KS Tests -->
+                <!-- Conditional KS Tests -->
                 <div class="mt-4">
                     <h5 class="mb-3"><i class="fas fa-layer-group me-2"></i>Conditional Score Distribution Analysis</h5>
-                    <div class="interpretation-text">
-                        <strong>What this adds:</strong> Instead of comparing all scores together, conditional KS tests separate positive (y=1) and negative (y=0) cases.
-                        This reveals WHERE bias exists in the model's scoring patterns - does it affect how the model scores diseased patients, healthy patients, or both?
-                    </div>
+
                     <div id="conditionalKsContent"></div>
                 </div>
             </div>
@@ -639,33 +611,27 @@
                 <h3><i class="fas fa-sliders-h"></i> Comprehensive Threshold-Aware Fairness Analysis</h3>
 
                 <div class="info-box">
-                    <strong><i class="fas fa-lightbulb me-2"></i>Why Threshold Analysis Matters:</strong>
-                    Every classifier produces a score (probability). The decision threshold (typically 0.5) converts this score into a binary prediction.
-                    This analysis answers three critical questions:
-                    <ol class="mt-2 mb-0">
-                        <li><strong>Can fairness be achieved at any threshold?</strong> (Fairness Envelope)</li>
-                        <li><strong>How fair is the model on average?</strong> (Threshold-Averaged Fairness)</li>
-                        <li><strong>How fragile is fairness to threshold changes?</strong> (Fairness Stability Index)</li>
-                    </ol>
+                    <strong><i class="fas fa-lightbulb me-2"></i>About Threshold Analysis:</strong>
+                    Classifiers output probabilities; a threshold converts these to binary predictions. This analysis examines how fairness depends on that threshold choice.
                 </div>
 
                 <div id="overallThresholdInterpretation" class="interpretation-text mt-3"></div>
 
                 <!-- Fairness Envelope -->
                 <div class="mt-4">
-                    <h5 class="mb-3"><i class="fas fa-border-all me-2"></i>1. Fairness Envelope (Feasible Region Analysis)</h5>
+                    <h5 class="mb-3"><i class="fas fa-border-all me-2"></i>Fairness Envelope</h5>
                     <div id="fairnessEnvelopeContent"></div>
                 </div>
 
                 <!-- Threshold-Averaged Fairness -->
                 <div class="mt-4">
-                    <h5 class="mb-3"><i class="fas fa-calculator me-2"></i>2. Threshold-Averaged Fairness (Threshold-Invariant Metrics)</h5>
+                    <h5 class="mb-3"><i class="fas fa-calculator me-2"></i>Threshold-Averaged Fairness</h5>
                     <div id="thresholdAveragedContent"></div>
                 </div>
 
                 <!-- Fairness Stability Index -->
                 <div class="mt-4">
-                    <h5 class="mb-3"><i class="fas fa-heartbeat me-2"></i>3. Fairness Stability Index (Deployment Fragility)</h5>
+                    <h5 class="mb-3"><i class="fas fa-heartbeat me-2"></i>Fairness Stability Index</h5>
                     <div id="fairnessStabilityContent"></div>
                 </div>
 
@@ -673,8 +639,7 @@
                 <div class="chart-container mt-4">
                     <h5 class="mb-3"><i class="fas fa-chart-line me-2"></i>Threshold Sensitivity Visualization</h5>
                     <p class="text-muted mb-3">
-                        These charts show how fairness metrics change across different decision thresholds.
-                        Green stars mark the optimal threshold for each metric. Red diamonds show the current standard threshold (0.5).
+                        Green stars = optimal threshold for each metric. Red diamonds = standard 0.5 threshold. Gray line = fairness tolerance (0.05).
                     </p>
                     <img id="thresholdSensitivityChart" src="" alt="Threshold Sensitivity Analysis">
                 </div>
@@ -689,7 +654,7 @@
                                     <th>Threshold</th>
                                     <th>TPR Gap</th>
                                     <th>FPR Gap</th>
-                                    <th>DP Gap</th>
+                                    <th>Accuracy Gap</th>
                                     <th>Accuracy Gap</th>
                                 </tr>
                             </thead>
@@ -817,9 +782,6 @@
 
             // Fairness metrics
             displayFairnessMetrics(report.fairness_metrics);
-
-            // KNN Consistency
-            displayKNNConsistency(report.knn_consistency);
 
             // Score distribution (KS test)
             displayScoreDistribution(report.score_distribution);
@@ -977,122 +939,8 @@
             return 'Significant disparity';
         }
 
-        function displayKNNConsistency(knnData) {
-            const groupConsistency = knnData.group_consistency;
-            const disparity = knnData.knnc_disparity;
-            const interpretation = knnData.interpretation;
-
-            let html = `
-                <div class="info-box ${disparity > 0.15 ? 'danger' : disparity > 0.08 ? 'warning' : 'success'}">
-                    <h5 class="mb-3">Overall KNNC Disparity: <span class="metric-value" style="font-size: 1.5rem;">${disparity.toFixed(4)}</span></h5>
-                    <p>${interpretation}</p>
-                </div>
-
-                <h5 class="mt-4 mb-3">Consistency by Group</h5>
-                <p class="text-muted mb-3">
-                    <strong>How to read:</strong> Higher consistency means patients with similar characteristics get similar predictions.
-                    Values above 0.90 indicate the model treats similar individuals consistently within that group.
-                </p>
-                <div class="metric-grid">
-            `;
-
-            for (const [group, data] of Object.entries(groupConsistency)) {
-                const consistency = data.mean_consistency;
-                const color = consistency > 0.9 ? 'var(--success)' : consistency > 0.8 ? 'var(--warning)' : 'var(--danger)';
-
-                html += `
-                    <div class="metric-box">
-                        <h6>Group: ${group}</h6>
-                        <div class="value" style="color: ${color}">${(consistency * 100).toFixed(1)}%</div>
-                        <small class="text-muted">Mean Consistency</small>
-                        <div class="mt-2"><small>±${(data.std_consistency * 100).toFixed(1)}% std dev</small></div>
-                    </div>
-                `;
-            }
-
-            html += '</div>';
-
-            // Add explanation
-            html += `
-                <div class="interpretation-text mt-3">
-                    <strong>What the numbers mean:</strong>
-                    <ul class="mb-0 mt-2">
-                        <li><strong>90%+ consistency:</strong> Excellent - similar patients get similar predictions</li>
-                        <li><strong>80-90% consistency:</strong> Good - mostly consistent with some variation</li>
-                        <li><strong>Below 80%:</strong> Concerning - model applies inconsistent rules to similar cases</li>
-                    </ul>
-                    <p class="mt-2 mb-0">
-                        <strong>Calculation:</strong> For each patient, we find their 5 nearest neighbors (patients with similar predicted probabilities).
-                        We then check what percentage of those neighbors received the same prediction (positive or negative).
-                    </p>
-                </div>
-            `;
-
-            document.getElementById('knnContent').innerHTML = html;
-        }
-
         function displayScoreDistribution(ksData) {
-            const maxKS = ksData.max_ks_distance;
-            const meanKS = ksData.mean_ks_distance;
-            const interpretation = ksData.overall_interpretation;
-            const pairwise = ksData.pairwise_comparisons;
-
-            // Set explanation
-            document.getElementById('ksExplanation').innerHTML = `
-                ${interpretation}
-            `;
-
-            let html = `
-                <div class="info-box ${maxKS > 0.2 ? 'danger' : maxKS > 0.1 ? 'warning' : 'success'}">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h5>Maximum KS Distance</h5>
-                            <div class="metric-value" style="font-size: 2rem;">${maxKS.toFixed(4)}</div>
-                        </div>
-                        <div class="col-md-6">
-                            <h5>Mean KS Distance</h5>
-                            <div class="metric-value" style="font-size: 2rem;">${meanKS.toFixed(4)}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <h5 class="mt-4 mb-3">Pairwise KS Comparisons</h5>
-                <div class="table-responsive">
-                    <table class="table metric-table">
-                        <thead>
-                            <tr>
-                                <th>Group 1</th>
-                                <th>Group 2</th>
-                                <th>KS Statistic</th>
-                                <th>P-value</th>
-                                <th>Interpretation</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-            `;
-
-            pairwise.forEach(comp => {
-                const rowClass = comp.ks_statistic > 0.2 ? 'table-danger' : comp.ks_statistic > 0.1 ? 'table-warning' : '';
-                html += `
-                    <tr class="${rowClass}">
-                        <td><strong>${comp.group1}</strong></td>
-                        <td><strong>${comp.group2}</strong></td>
-                        <td>${comp.ks_statistic.toFixed(4)}</td>
-                        <td>${comp.p_value.toFixed(4)}</td>
-                        <td><small>${comp.interpretation}</small></td>
-                    </tr>
-                `;
-            });
-
-            html += `
-                        </tbody>
-                    </table>
-                </div>
-            `;
-
-            document.getElementById('ksContent').innerHTML = html;
-
-            // NEW: Display conditional KS results
+            // Display conditional KS results
             displayConditionalKS(ksData.conditional_ks);
         }
 
@@ -1236,12 +1084,12 @@
                         <small class="text-muted">At threshold ${envelope.threshold_at_min_fpr.toFixed(2)}</small>
                     </div>
                     <div class="metric-box">
-                        <h6>Min Achievable DP Gap</h6>
-                        <div class="value" style="color: ${envelope.min_dp_gap < 0.05 ? 'var(--success)' :
-                                                           envelope.min_dp_gap < 0.1 ? 'var(--warning)' : 'var(--danger)'}">
-                            ${envelope.min_dp_gap.toFixed(4)}
+                        <h6>Min Achievable Accuracy Gap</h6>
+                        <div class="value" style="color: ${envelope.min_accuracy_gap < 0.05 ? 'var(--success)' :
+                                                           envelope.min_accuracy_gap < 0.1 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${envelope.min_accuracy_gap.toFixed(4)}
                         </div>
-                        <small class="text-muted">At threshold ${envelope.threshold_at_min_dp.toFixed(2)}</small>
+                        <small class="text-muted">At threshold ${envelope.threshold_at_min_accuracy.toFixed(2)}</small>
                     </div>
                 </div>
 
@@ -1250,7 +1098,7 @@
                     <ul class="mb-0 mt-2">
                         <li>TPR Gap < 0.05 achievable: ${feasibility.tpr_feasible ? '✓ YES' : '✗ NO'}</li>
                         <li>FPR Gap < 0.05 achievable: ${feasibility.fpr_feasible ? '✓ YES' : '✗ NO'}</li>
-                        <li>DP Gap < 0.05 achievable: ${feasibility.dp_feasible ? '✓ YES' : '✗ NO'}</li>
+                        <li>Accuracy Gap < 0.05 achievable: ${feasibility.accuracy_feasible ? '✓ YES' : '✗ NO'}</li>
                     </ul>
                 </div>
             `;
@@ -1282,10 +1130,10 @@
                         <small class="text-muted">Threshold-invariant metric</small>
                     </div>
                     <div class="metric-box">
-                        <h6>Avg DP Gap (Across All Thresholds)</h6>
-                        <div class="value" style="color: ${averaged.avg_dp_gap < 0.08 ? 'var(--success)' :
-                                                           averaged.avg_dp_gap < 0.15 ? 'var(--warning)' : 'var(--danger)'}">
-                            ${averaged.avg_dp_gap.toFixed(4)}
+                        <h6>Avg Accuracy Gap (Across All Thresholds)</h6>
+                        <div class="value" style="color: ${averaged.avg_accuracy_gap < 0.08 ? 'var(--success)' :
+                                                           averaged.avg_accuracy_gap < 0.15 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${averaged.avg_accuracy_gap.toFixed(4)}
                         </div>
                         <small class="text-muted">Threshold-invariant metric</small>
                     </div>
@@ -1319,10 +1167,10 @@
                         <small class="text-muted">Max rate of change</small>
                     </div>
                     <div class="metric-box">
-                        <h6>DP Stability Index</h6>
-                        <div class="value" style="color: ${stability.fsi_dp < 0.2 ? 'var(--success)' :
-                                                           stability.fsi_dp < 0.5 ? 'var(--warning)' : 'var(--danger)'}">
-                            ${stability.fsi_dp.toFixed(4)}
+                        <h6>Accuracy Stability Index</h6>
+                        <div class="value" style="color: ${stability.fsi_accuracy < 0.2 ? 'var(--success)' :
+                                                           stability.fsi_accuracy < 0.5 ? 'var(--warning)' : 'var(--danger)'}">
+                            ${stability.fsi_accuracy.toFixed(4)}
                         </div>
                         <small class="text-muted">Max rate of change</small>
                     </div>
@@ -1345,7 +1193,7 @@
                         <td><strong>${row.threshold.toFixed(2)}</strong>${badge}</td>
                         <td>${row.TPR_gap.toFixed(4)}</td>
                         <td>${row.FPR_gap.toFixed(4)}</td>
-                        <td>${row.DP_gap.toFixed(4)}</td>
+                        <td>${row.Accuracy_gap.toFixed(4)}</td>
                         <td>${row.Accuracy_gap.toFixed(4)}</td>
                     </tr>
                 `;
