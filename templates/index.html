@@ -402,7 +402,7 @@
             <h3><i class="fas fa-chart-area"></i>Probability Distribution Analysis</h3>
             <div class="info-box">
                 <strong><i class="fas fa-lightbulb me-2"></i>Understanding Probability Analysis:</strong>
-                We examine the model's <em>confidence levels</em> (predicted probabilities), not just binary predictions, to reveal bias in learned representations before any threshold is applied.
+                We examine the model's <em>confidence levels</em> (predicted probabilities) when it makes <strong>correct predictions</strong>. This reveals whether the model is systematically less confident about certain groups even when it gets the answer right—a sign of learned bias in the model's representations.
             </div>
 
             <!-- Calibration -->
@@ -417,8 +417,8 @@
 
             <!-- Healthy patients carousel -->
             <div class="mt-4">
-                <h5 class="mb-1"><i class="fas fa-user-check me-2" style="color:var(--success)"></i>Healthy Patients (y=0)</h5>
-                <p class="text-muted mb-2" style="font-size:0.82rem">Predicted probabilities for actually healthy patients across groups.</p>
+                <h5 class="mb-1"><i class="fas fa-user-check me-2" style="color:var(--success)"></i>True Negatives (Correct Healthy Predictions)</h5>
+                <p class="text-muted mb-2" style="font-size:0.82rem">When the model correctly predicts healthy (y=0, prob &lt; 0.5): confidence comparison across groups.</p>
                 <div class="carousel-wrapper" id="negCarousel">
                     <div id="negSlides"></div>
                     <div class="carousel-controls">
@@ -431,8 +431,8 @@
 
             <!-- Diseased patients carousel -->
             <div class="mt-4">
-                <h5 class="mb-1"><i class="fas fa-user-injured me-2" style="color:var(--danger)"></i>Diseased Patients (y=1)</h5>
-                <p class="text-muted mb-2" style="font-size:0.82rem">Predicted probabilities for patients who actually have the condition.</p>
+                <h5 class="mb-1"><i class="fas fa-user-injured me-2" style="color:var(--danger)"></i>True Positives (Correct Diseased Predictions)</h5>
+                <p class="text-muted mb-2" style="font-size:0.82rem">When the model correctly predicts diseased (y=1, prob ≥ 0.5): confidence comparison across groups.</p>
                 <div class="carousel-wrapper" id="posCarousel">
                     <div id="posSlides"></div>
                     <div class="carousel-controls">

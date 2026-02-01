@@ -96,8 +96,10 @@ class EnhancedFairnessAuditor:
 
                 total_positive = df['tp'].sum() + df['fn'].sum()
                 total_negative = df['fp'].sum() + df['tn'].sum()
-                group_positive_pct = (df.loc[group, 'tp'] + df.loc[group, 'fn']) / total_positive if total_positive > 0 else 0
-                group_negative_pct = (df.loc[group, 'fp'] + df.loc[group, 'tn']) / total_negative if total_negative > 0 else 0
+                group_positive_pct = (df.loc[group, 'tp'] + df.loc[
+                    group, 'fn']) / total_positive if total_positive > 0 else 0
+                group_negative_pct = (df.loc[group, 'fp'] + df.loc[
+                    group, 'tn']) / total_negative if total_negative > 0 else 0
                 group_pred_positive_pct = (df.loc[group, 'tp'] + df.loc[group, 'fp']) / (
                         df['tp'].sum() + df['fp'].sum()) if (df['tp'].sum() + df['fp'].sum()) > 0 else 0
 
@@ -161,6 +163,11 @@ class EnhancedFairnessAuditor:
         return {"conditional_ks": conditional_ks}
 
     def _compute_conditional_ks(self):
+        """
+        TRUE PREDICTION Score Alignment - compares scores for CORRECT predictions only:
+        - For y=0: Only True Negatives (prob < 0.5, correctly predicted healthy)
+        - For y=1: Only True Positives (prob >= 0.5, correctly predicted diseased)
+        """
         results = {"positive_class": [], "negative_class": []}
         ref_group = str(self.audit_table()['error_rate'].idxmin())
 
@@ -169,10 +176,12 @@ class EnhancedFairnessAuditor:
             if g_str == ref_group:
                 continue
 
-            s_ref_pos = self.y_prob[(self.protected == ref_group) & (self.y_true == 1)]
-            s_g_pos = self.y_prob[(self.protected == g) & (self.y_true == 1)]
-            s_ref_neg = self.y_prob[(self.protected == ref_group) & (self.y_true == 0)]
-            s_g_neg = self.y_prob[(self.protected == g) & (self.y_true == 0)]
+            # TRUE POSITIVES only (y=1 AND prob >= 0.5)
+            s_ref_pos = self.y_prob[(self.protected == ref_group) & (self.y_true == 1) & (self.y_prob >= 0.5)]
+            s_g_pos = self.y_prob[(self.protected == g) & (self.y_true == 1) & (self.y_prob >= 0.5)]
+            # TRUE NEGATIVES only (y=0 AND prob < 0.5)
+            s_ref_neg = self.y_prob[(self.protected == ref_group) & (self.y_true == 0) & (self.y_prob < 0.5)]
+            s_g_neg = self.y_prob[(self.protected == g) & (self.y_true == 0) & (self.y_prob < 0.5)]
 
             if len(s_ref_pos) > 0 and len(s_g_pos) > 0:
                 ks_pos, p_pos = ks_2samp(s_ref_pos, s_g_pos)
@@ -186,13 +195,15 @@ class EnhancedFairnessAuditor:
                     'mean_prob_group': float(mean_g), 'mean_prob_reference': float(mean_ref),
                     'more_confident_group': more_confident,
                     'confidence_difference': float(confidence_diff),
-                    'interpretation': self._interpret_conditional_ks(ks_pos, "positive", more_confident, confidence_diff)
+                    'interpretation': self._interpret_conditional_ks(ks_pos, "positive", more_confident,
+                                                                     confidence_diff)
                 })
 
             if len(s_ref_neg) > 0 and len(s_g_neg) > 0:
                 ks_neg, p_neg = ks_2samp(s_ref_neg, s_g_neg)
                 mean_ref = np.mean(s_ref_neg)
                 mean_g = np.mean(s_g_neg)
+                # For negative class: LOWER prob = more confident
                 more_confident = ref_group if mean_ref < mean_g else g_str
                 confidence_diff = abs(mean_ref - mean_g)
                 results["negative_class"].append({
@@ -201,7 +212,8 @@ class EnhancedFairnessAuditor:
                     'mean_prob_group': float(mean_g), 'mean_prob_reference': float(mean_ref),
                     'more_confident_group': more_confident,
                     'confidence_difference': float(confidence_diff),
-                    'interpretation': self._interpret_conditional_ks(ks_neg, "negative", more_confident, confidence_diff)
+                    'interpretation': self._interpret_conditional_ks(ks_neg, "negative", more_confident,
+                                                                     confidence_diff)
                 })
 
         max_ks_pos = max([x['ks_statistic'] for x in results["positive_class"]]) if results["positive_class"] else 0.0
@@ -223,27 +235,27 @@ class EnhancedFairnessAuditor:
             return f"Large confidence disparity: {more_confident_group} systematically receives {conf_diff:.3f} higher probabilities for {class_type} cases"
 
     def _interpret_conditional_ks_summary(self, max_ks_pos, max_ks_neg):
-        explanation = "<strong>Understanding Confidence Disparities:</strong> This analysis examines the model's <em>confidence levels</em> (predicted probabilities) for each group, even when the actual diagnostic outcome is the same. Large disparities indicate the model is systematically more or less confident about certain groups, which can lead to unfair treatment when thresholds are applied.<br><br>"
+        explanation = "<strong>Understanding Confidence Disparities (Correct Predictions Only):</strong> This analysis examines the model's <em>confidence levels</em> when it makes CORRECT predictions. We compare: (1) True Positives (diseased patients correctly identified, prob ≥ 0.5), and (2) True Negatives (healthy patients correctly identified, prob < 0.5). Large disparities reveal whether the model is systematically less confident about certain groups even when it gets the answer right.<br><br>"
 
         if max_ks_pos > 0.2 and max_ks_neg > 0.2:
             explanation += f"<strong>Finding:</strong> Both positive (diseased) and negative (healthy) cases show large confidence distribution differences across groups (KS = {max_ks_pos:.3f} and {max_ks_neg:.3f}). "
             explanation += "Even when patients have the same diagnostic outcome, the model assigns systematically different probability scores to different groups. "
             explanation += "This indicates pervasive distributional bias in the learned representations—the model 'thinks differently' about groups regardless of their actual health status."
         elif max_ks_pos > 0.2:
-            explanation += f"<strong>Finding:</strong> Large confidence disparities for positive (diseased) cases only (KS = {max_ks_pos:.3f}). "
-            explanation += "When patients actually have the condition, the model assigns systematically different confidence levels to different groups. "
-            explanation += "This directly impacts equal opportunity and can cause some groups to be diagnosed with less certainty."
+            explanation += f"<strong>Finding:</strong> Large confidence disparities for true positive cases (KS = {max_ks_pos:.3f}). "
+            explanation += "When the model correctly identifies diseased patients, it assigns systematically different confidence levels to different groups. "
+            explanation += "This means some groups get diagnosed with lower certainty even when the model gets it right, directly impacting equal opportunity."
         elif max_ks_neg > 0.2:
-            explanation += f"<strong>Finding:</strong> Large confidence disparities for negative (healthy) cases only (KS = {max_ks_neg:.3f}). "
-            explanation += "When patients are actually healthy, the model assigns systematically different confidence levels to different groups. "
-            explanation += "This can lead to different false positive rates across groups."
+            explanation += f"<strong>Finding:</strong> Large confidence disparities for true negative cases (KS = {max_ks_neg:.3f}). "
+            explanation += "When the model correctly identifies healthy patients, it assigns systematically different confidence levels to different groups. "
+            explanation += "This can lead to different trust levels in negative diagnoses across groups."
         elif max_ks_pos > 0.1 or max_ks_neg > 0.1:
             explanation += f"<strong>Finding:</strong> Moderate confidence distribution differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
             explanation += "Some systematic confidence patterns differ across groups, though not severely."
         else:
             explanation += f"<strong>Finding:</strong> Minimal confidence distribution differences (positive KS = {max_ks_pos:.3f}, negative KS = {max_ks_neg:.3f}). "
-            explanation += "The model produces similar confidence levels across groups for both outcomes. "
-            explanation += "Any fairness issues are more likely due to threshold choice than fundamental distributional bias."
+            explanation += "The model produces similar confidence levels across groups when making correct predictions. "
+            explanation += "Any fairness issues are more likely due to differential error rates rather than confidence bias in correct predictions."
         return explanation
 
     def comprehensive_threshold_analysis(self, thresholds=np.linspace(0.1, 0.9, 17)):
@@ -294,7 +306,8 @@ class EnhancedFairnessAuditor:
             },
             "threshold_averaged_fairness": {
                 "avg_tpr_gap": avg_tpr_gap, "avg_fpr_gap": avg_fpr_gap, "avg_pos_rate_gap": avg_pos_rate_gap,
-                "interpretation": self._interpret_threshold_averaged_fairness(avg_tpr_gap, avg_fpr_gap, avg_pos_rate_gap)
+                "interpretation": self._interpret_threshold_averaged_fairness(avg_tpr_gap, avg_fpr_gap,
+                                                                              avg_pos_rate_gap)
             },
             "fairness_stability_index": {
                 "fsi_tpr": fsi_tpr, "fsi_fpr": fsi_fpr, "fsi_pos_rate": fsi_pos_rate,
@@ -399,7 +412,8 @@ class EnhancedFairnessAuditor:
                color='#e74c3c', alpha=0.8, edgecolor='black', linewidth=1.5)
         ax.set_xlabel('Group', fontsize=12, fontweight='bold')
         ax.set_ylabel('Probability', fontsize=12, fontweight='bold')
-        ax.set_title('Calibration: Predicted Probabilities vs Actual Prevalence', fontsize=14, fontweight='bold', pad=15)
+        ax.set_title('Calibration: Predicted Probabilities vs Actual Prevalence', fontsize=14, fontweight='bold',
+                     pad=15)
         ax.set_xticks(x_pos)
         ax.set_xticklabels(groups_list, rotation=45, ha='right')
         ax.legend(fontsize=10)
@@ -457,6 +471,10 @@ class EnhancedFairnessAuditor:
         return visualizations
 
     def _create_pairwise_confidence_charts(self, reference_group, outcome):
+        """Create pairwise confidence distribution comparison charts
+        - outcome=0: True Negatives only (prob < 0.5), x-axis 0.0-0.5
+        - outcome=1: True Positives only (prob >= 0.5), x-axis 0.5-1.0
+        """
         charts = {}
         ref_group_converted = None
         for g in self.groups:
@@ -470,13 +488,27 @@ class EnhancedFairnessAuditor:
             if g == ref_group_converted:
                 continue
             g_str = str(g)
-            s_ref = self.y_prob[(self.protected == ref_group_converted) & (self.y_true == outcome)]
-            s_g = self.y_prob[(self.protected == g) & (self.y_true == outcome)]
+
+            if outcome == 0:
+                # TRUE NEGATIVES: y=0 AND prob < 0.5
+                s_ref = self.y_prob[(self.protected == ref_group_converted) & (self.y_true == 0) & (self.y_prob < 0.5)]
+                s_g = self.y_prob[(self.protected == g) & (self.y_true == 0) & (self.y_prob < 0.5)]
+                x_min, x_max = 0.0, 0.5
+                outcome_label = "True Negatives (correct, healthy predictions)"
+                confidence_note = "Lower probability = more confident it's negative"
+            else:
+                # TRUE POSITIVES: y=1 AND prob >= 0.5
+                s_ref = self.y_prob[(self.protected == ref_group_converted) & (self.y_true == 1) & (self.y_prob >= 0.5)]
+                s_g = self.y_prob[(self.protected == g) & (self.y_true == 1) & (self.y_prob >= 0.5)]
+                x_min, x_max = 0.5, 1.0
+                outcome_label = "True Positives (correct, diseased predictions)"
+                confidence_note = "Higher probability = more confident it's positive"
+
             if len(s_ref) == 0 or len(s_g) == 0:
                 continue
 
             fig, ax = plt.subplots(figsize=(10, 5.5))
-            bins = np.linspace(0, 1, 30)
+            bins = np.linspace(x_min, x_max, 25)
             ax.hist(s_ref, bins=bins, alpha=0.5, label=f'{reference_group} (mean={np.mean(s_ref):.3f})',
                     color='#3498db', edgecolor='black', linewidth=1.2)
             ax.hist(s_g, bins=bins, alpha=0.5, label=f'{g_str} (mean={np.mean(s_g):.3f})',
@@ -484,13 +516,15 @@ class EnhancedFairnessAuditor:
             ax.axvline(np.mean(s_ref), color='#3498db', linestyle='--', linewidth=2, label=f'{reference_group} mean')
             ax.axvline(np.mean(s_g), color='#e74c3c', linestyle='--', linewidth=2, label=f'{g_str} mean')
 
-            outcome_label = "Diseased (y=1)" if outcome == 1 else "Healthy (y=0)"
             ax.set_xlabel('Predicted Probability', fontsize=12, fontweight='bold')
             ax.set_ylabel('Frequency', fontsize=12, fontweight='bold')
-            ax.set_title(f'Confidence Distribution for {outcome_label} Cases\n{g_str} vs {reference_group}',
+            ax.set_title(f'{outcome_label}\n{g_str} vs {reference_group}',
                          fontsize=14, fontweight='bold', pad=15)
+            ax.text(0.02, 0.98, confidence_note, transform=ax.transAxes,
+                    fontsize=9, verticalalignment='top', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
             ax.legend(loc='best', fontsize=10)
             ax.grid(True, alpha=0.3, linestyle='--')
+            ax.set_xlim(x_min, x_max)
             plt.tight_layout()
             charts[g_str] = self._fig_to_base64(fig)
             plt.close()
