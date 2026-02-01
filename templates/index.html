@@ -99,7 +99,7 @@
            ════════════════════════════════════════════ */
         .carousel-wrapper { position: relative; margin: 0.5rem 0; }
 
-        /* slide items — hidden by default */
+        /* slide items - hidden by default */
         .carousel-slide { display: none; animation: fadeIn 0.3s ease; }
         .carousel-slide.active { display: block; }
 
@@ -124,7 +124,6 @@
         .scroll-container {
             overflow-x: auto; overflow-y: hidden;
             padding: 0.75rem 0; margin: 0.5rem 0;
-            /* Custom scrollbar for better UX */
             scrollbar-width: thin;
             scrollbar-color: var(--primary) #e2e8f0;
         }
@@ -216,7 +215,6 @@
             background: rgba(255,255,255,0.08);
         }
 
-        /* Adjust body padding for sticky nav */
         body { padding-top: 0; }
 
         /* ── Collapsible glossary ── */
@@ -255,6 +253,72 @@
         @keyframes fadeInUp   { from { opacity: 0; transform: translateY(25px); }  to { opacity: 1; transform: translateY(0); } }
         @keyframes fadeIn     { from { opacity: 0; } to { opacity: 1; } }
 
+        /* ── Summary section specific styles ── */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .summary-box {
+            background: linear-gradient(135deg, #ffffff, #f9fafb);
+            border: 2px solid #e5e7eb;
+            border-radius: 14px;
+            padding: 1.5rem;
+            transition: all 0.3s;
+        }
+
+        .summary-box:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            border-color: var(--primary);
+        }
+
+        .summary-box-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .summary-box-icon {
+            font-size: 1.8rem;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+
+        .summary-box h4 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--medical-blue);
+            margin: 0;
+        }
+
+        .summary-assessment {
+            font-size: 1.4rem;
+            font-weight: 800;
+            margin: 0.5rem 0;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .summary-recommendation {
+            background: #f3f4f6;
+            padding: 0.9rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+
         @media (max-width: 640px) {
             .header h1 { font-size: 1.8rem; }
             .scroll-card { width: 180px; }
@@ -262,9 +326,9 @@
             .sticky-nav-title { font-size: 1.1rem; }
             .sticky-nav-link { font-size: 0.72rem; padding: 0.35rem 0.75rem; }
             .sticky-nav-inner { flex-direction: column; align-items: flex-start; }
+            .summary-grid { grid-template-columns: 1fr; }
         }
 
-        /* Smooth scroll for anchor links */
         html { scroll-behavior: smooth; scroll-padding-top: 80px; }
     </style>
 </head>
@@ -276,13 +340,13 @@
 <div class="sticky-nav">
     <div class="sticky-nav-inner">
         <h1 class="sticky-nav-title">
-            <i class="fas fa-heartbeat"></i> Medical AI Fairness Audit
+            <i class="fas fa-heartbeat"></i> Medical AI Fairness Audit System
         </h1>
         <div class="sticky-nav-links">
-            <div class="sticky-nav-link disabled" id="navRisk" onclick="scrollToSection('risk')">Overall Risk</div>
+            <div class="sticky-nav-link disabled" id="navSummary" onclick="scrollToSection('summary')">Summary</div>
             <div class="sticky-nav-link disabled" id="navPerformance" onclick="scrollToSection('performance')">General Performance</div>
             <div class="sticky-nav-link disabled" id="navFairness" onclick="scrollToSection('fairness')">Fairness Metrics</div>
-            <div class="sticky-nav-link disabled" id="navDistribution" onclick="scrollToSection('distribution')">Probability Analysis</div>
+            <div class="sticky-nav-link disabled" id="navProbability" onclick="scrollToSection('probability')">Probability Analysis</div>
             <div class="sticky-nav-link disabled" id="navThreshold" onclick="scrollToSection('threshold')">Threshold Analysis</div>
             <div class="sticky-nav-link disabled" id="navGlossary" onclick="scrollToSection('glossary')">Metrics Glossary</div>
         </div>
@@ -290,12 +354,6 @@
 </div>
 
 <div class="main-container">
-
-    <!-- ── Header (simplified) ── -->
-    <div class="header">
-        <p>Comprehensive fairness analysis with probability distribution diagnostics</p>
-    </div>
-
     <!-- ── Upload Card ── -->
     <div class="upload-card">
         <div class="section-header"><i class="fas fa-upload fa-lg"></i><h2>Upload Model Predictions</h2></div>
@@ -314,10 +372,10 @@
         <div class="info-box mt-3">
             <strong><i class="fas fa-info-circle me-2"></i>Required CSV Columns:</strong>
             <ul class="mb-0 mt-2">
-                <li><strong>y_true</strong> — Actual outcomes (0 or 1)</li>
-                <li><strong>y_pred</strong> — Model predictions (0 or 1)</li>
-                <li><strong>y_prob</strong> — Predicted probabilities (0.0–1.0)</li>
-                <li><strong>[protected_attribute]</strong> — Group identifiers</li>
+                <li><strong>y_true</strong> - Actual outcomes (0 or 1)</li>
+                <li><strong>y_pred</strong> - Model predictions (0 or 1)</li>
+                <li><strong>y_prob</strong> - Predicted probabilities (0.0-1.0)</li>
+                <li><strong>[protected_attribute]</strong> - Group identifiers</li>
             </ul>
         </div>
         <button class="btn btn-primary btn-lg w-100 mt-4" id="analyzeBtn" disabled><i class="fas fa-chart-line me-2"></i>Run Comprehensive Fairness Audit</button>
@@ -335,29 +393,60 @@
          ══════════════════════════════════════════════════════ -->
     <div class="results-section" id="resultsSection">
 
-        <!-- Risk Assessment -->
-        <div class="metric-card" id="risk">
-            <h3><i class="fas fa-exclamation-triangle"></i>Overall Fairness Risk Assessment</h3>
-            <div class="text-center py-3">
-                <div class="risk-badge" id="riskBadge">…</div>
-                <h2 class="mt-3 metric-value" id="riskScore">--</h2>
-                <p class="text-muted fw-bold">Maximum Disparity (L∞ Norm)</p>
-                <div class="interpretation-text mt-2">
-                    <strong>What this means:</strong> The largest fairness gap across all measured metrics. Above 0.2 = significant disparities requiring attention. Below 0.1 = relatively fair.
+        <!-- ══════════ SUMMARY SECTION ══════════ -->
+        <div class="metric-card" id="summary">
+            <h3><i class="fas fa-clipboard-check"></i>Executive Summary &amp; Recommendations</h3>
+
+            <div class="info-box">
+                <strong><i class="fas fa-star text-warning me-2"></i>Reference Group: <span id="summaryRefGroup" class="text-primary"></span></strong>
+                <p class="mb-0 mt-1">The group with lowest error rate. All comparisons are made against this baseline.</p>
+            </div>
+
+            <div class="summary-grid">
+                <!-- Risk Assessment Box -->
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                        <h4>Overall Risk</h4>
+                    </div>
+                    <div class="text-center">
+                        <div class="risk-badge" id="summaryRiskBadge">…</div>
+                        <h2 class="mt-2 metric-value" id="summaryRiskScore">--</h2>
+                        <p class="text-muted mb-0" style="font-size:0.85rem">Maximum disparity across all metrics</p>
+                    </div>
+                </div>
+
+                <!-- Threshold Analysis Assessment -->
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-sliders-h"></i></div>
+                        <h4>Fairness Type</h4>
+                    </div>
+                    <div class="summary-assessment" id="summaryAssessment">…</div>
+                    <p id="summaryExplanation" style="font-size:0.88rem; line-height:1.5; margin-top:0.5rem">…</p>
+                </div>
+
+                <!-- Recommendation -->
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-lightbulb"></i></div>
+                        <h4>Recommendation</h4>
+                    </div>
+                    <div class="summary-recommendation">
+                        <strong style="color:var(--medical-blue)">Action Required:</strong>
+                        <p id="summaryRecommendation" style="margin:0.5rem 0 0; line-height:1.6">…</p>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Group Performance -->
+        <!-- ══════════ GROUP PERFORMANCE ══════════ -->
         <div class="metric-card" id="performance">
             <h3><i class="fas fa-table"></i>Group Performance Overview</h3>
-            <div class="info-box">
-                <strong><i class="fas fa-star text-warning me-2"></i>Reference Group: <span id="referenceGroupLabel" class="text-primary"></span></strong>
-                <p class="mb-0 mt-1">The group with the lowest error rate. Other groups are compared against this baseline.</p>
-            </div>
+
             <div class="metric-table" id="groupMetricsTable"></div>
 
-            <!-- Color guide — static, always visible above carousel -->
+            <!-- Color guide -->
             <div class="color-guide mt-3">
                 <div class="color-guide-item"><div class="cg-swatch gold"></div>Reference group</div>
                 <div class="color-guide-item"><div class="cg-swatch green"></div>Better than reference</div>
@@ -366,26 +455,27 @@
             </div>
 
             <!-- Performance chart carousel -->
+            <h5 class="mt-4 mb-2"><i class="fas fa-chart-bar me-2"></i>Metric Comparisons</h5>
             <div class="carousel-wrapper" id="perfCarousel">
                 <div id="perfSlides"></div>
                 <div class="carousel-controls">
                     <button class="carousel-btn" id="perfPrev" onclick="carousel('perf',-1)"><i class="fas fa-chevron-left"></i> Prev</button>
-                    <span class="carousel-indicator"><span id="perfCur">1</span> / <span id="perfTotal">4</span></span>
+                    <span class="carousel-indicator"><span id="perfCur">1</span> / <span id="perfTotal">5</span></span>
                     <button class="carousel-btn" id="perfNext" onclick="carousel('perf',1)">Next <i class="fas fa-chevron-right"></i></button>
                 </div>
             </div>
         </div>
 
-        <!-- Fairness Metrics -->
+        <!-- ══════════ FAIRNESS METRICS ══════════ -->
         <div class="metric-card" id="fairness">
-            <h3><i class="fas fa-balance-scale-right"></i>Comprehensive Fairness Metrics</h3>
-            <p class="text-muted mb-2">Analyzing group disparities across 10+ standard fairness criteria</p>
+            <h3><i class="fas fa-balance-scale-right"></i>Fairness Metrics Analysis</h3>
+            <p class="text-muted mb-3">Maximum disparities across all group comparisons to the reference group</p>
 
             <!-- Horizontal scroll for summary pills -->
             <div class="scroll-container"><div class="scroll-track" id="scrollTrack"></div></div>
 
             <!-- Pairwise carousel -->
-            <h5 class="mt-3 mb-2"><i class="fas fa-exchange-alt me-2"></i>Pairwise Group Comparisons</h5>
+            <h5 class="mt-4 mb-2"><i class="fas fa-exchange-alt me-2"></i>Pairwise Group Comparisons</h5>
             <p class="text-muted mb-2" style="font-size:0.85rem">Each slide compares one group against the reference across all fairness metrics.</p>
             <div class="carousel-wrapper" id="pairCarousel">
                 <div id="pairSlides"></div>
@@ -397,28 +487,30 @@
             </div>
         </div>
 
-        <!-- Probability Distribution -->
-        <div class="metric-card" id="distribution">
+        <!-- ══════════ PROBABILITY DISTRIBUTION ══════════ -->
+        <div class="metric-card" id="probability">
             <h3><i class="fas fa-chart-area"></i>Probability Distribution Analysis</h3>
-            <div class="info-box">
-                <strong><i class="fas fa-lightbulb me-2"></i>Understanding Probability Analysis:</strong>
-                We examine the model's <em>confidence levels</em> (predicted probabilities) when it makes <strong>correct predictions</strong>. This reveals whether the model is systematically less confident about certain groups even when it gets the answer right—a sign of learned bias in the model's representations.
-            </div>
-
-            <!-- Calibration -->
-            <div class="chart-container mt-3">
-                <h5 class="mb-2"><i class="fas fa-balance-scale me-2"></i>Predicted Probabilities vs Actual Prevalence</h5>
-                <p class="text-muted" style="font-size:0.82rem">Well-calibrated models show aligned bars. Gaps = systematic over/under-confidence.</p>
-                <img id="calibrationChart" class="chart-img" src="" alt="Calibration">
-            </div>
 
             <!-- Conditional KS summary -->
-            <div class="mt-4"><h5 class="mb-2"><i class="fas fa-layer-group me-2"></i>Confidence Distribution Comparisons</h5><div id="conditionalKsSummary"></div></div>
+            <div id="conditionalKsSummary"></div>
+
+            <div class="metric-grid mt-3">
+                <div class="metric-box">
+                    <h6>Max KS (Diseased)</h6>
+                    <div class="value" id="ksPositiveVal">--</div>
+                    <small class="text-muted">Affects TPR fairness</small>
+                </div>
+                <div class="metric-box">
+                    <h6>Max KS (Healthy)</h6>
+                    <div class="value" id="ksNegativeVal">--</div>
+                    <small class="text-muted">Affects FPR fairness</small>
+                </div>
+            </div>
 
             <!-- Healthy patients carousel -->
             <div class="mt-4">
                 <h5 class="mb-1"><i class="fas fa-user-check me-2" style="color:var(--success)"></i>True Negatives (Correct Healthy Predictions)</h5>
-                <p class="text-muted mb-2" style="font-size:0.82rem">When the model correctly predicts healthy (y=0, prob &lt; 0.5): confidence comparison across groups.</p>
+                <p class="text-muted mb-2" style="font-size:0.82rem">Confidence distributions when model correctly predicts healthy (y=0, prob &lt; 0.5)</p>
                 <div class="carousel-wrapper" id="negCarousel">
                     <div id="negSlides"></div>
                     <div class="carousel-controls">
@@ -432,7 +524,7 @@
             <!-- Diseased patients carousel -->
             <div class="mt-4">
                 <h5 class="mb-1"><i class="fas fa-user-injured me-2" style="color:var(--danger)"></i>True Positives (Correct Diseased Predictions)</h5>
-                <p class="text-muted mb-2" style="font-size:0.82rem">When the model correctly predicts diseased (y=1, prob ≥ 0.5): confidence comparison across groups.</p>
+                <p class="text-muted mb-2" style="font-size:0.82rem">Confidence distributions when model correctly predicts diseased (y=1, prob ≥ 0.5)</p>
                 <div class="carousel-wrapper" id="posCarousel">
                     <div id="posSlides"></div>
                     <div class="carousel-controls">
@@ -444,22 +536,62 @@
             </div>
         </div>
 
-        <!-- Threshold Analysis -->
+        <!-- ══════════ THRESHOLD ANALYSIS ══════════ -->
         <div class="metric-card" id="threshold">
-            <h3><i class="fas fa-sliders-h"></i>Threshold-Aware Fairness Analysis</h3>
-            <div class="info-box">
-                <strong><i class="fas fa-lightbulb me-2"></i>About Threshold Analysis:</strong>
-                Reveals whether fairness issues stem from (1) fundamental probability distribution differences or (2) threshold choice.
-            </div>
-            <div id="overallThresholdInterpretation" class="interpretation-text mt-2"></div>
+            <h3><i class="fas fa-sliders-h"></i>Threshold Analysis</h3>
 
-            <div class="mt-3"><h5 class="mb-2"><i class="fas fa-calculator me-2"></i>Threshold-Averaged Fairness</h5><div id="thresholdAveragedContent"></div></div>
-            <div class="mt-3"><h5 class="mb-2"><i class="fas fa-heartbeat me-2"></i>Fairness Stability Index</h5><div id="fairnessStabilityContent"></div></div>
+            <!-- Threshold-Averaged Fairness -->
+            <div class="mt-3">
+                <h5 class="mb-2"><i class="fas fa-calculator me-2"></i>Threshold-Averaged Fairness</h5>
+                <p class="text-muted mb-2" style="font-size:0.85rem">Average fairness gaps across all decision thresholds (0.1 to 0.9)</p>
+                <div id="thresholdAveragedInterpretation" class="interpretation-text"></div>
+                <div class="metric-grid">
+                    <div class="metric-box">
+                        <h6>Avg TPR Gap</h6>
+                        <div class="value" id="avgTprVal">--</div>
+                        <small class="text-muted">Lower means fairer across thresholds</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Avg FPR Gap</h6>
+                        <div class="value" id="avgFprVal">--</div>
+                        <small class="text-muted">Lower means fairer across thresholds</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Avg Pos Rate Gap</h6>
+                        <div class="value" id="avgPosRateVal">--</div>
+                        <small class="text-muted">Lower means fairer across thresholds</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fairness Stability Index -->
+            <div class="mt-4">
+                <h5 class="mb-2"><i class="fas fa-heartbeat me-2"></i>Fairness Stability Index</h5>
+                <p class="text-muted mb-2" style="font-size:0.85rem">How much fairness changes with small threshold adjustments (higher = more sensitive)</p>
+                <div id="fairnessStabilityInterpretation" class="interpretation-text"></div>
+                <div class="metric-grid">
+                    <div class="metric-box">
+                        <h6>TPR Stability</h6>
+                        <div class="value" id="fsiTprVal">--</div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>FPR Stability</h6>
+                        <div class="value" id="fsiFprVal">--</div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                    <div class="metric-box">
+                        <h6>Pos Rate Stability</h6>
+                        <div class="value" id="fsiPosRateVal">--</div>
+                        <small class="text-muted">Max rate of change</small>
+                    </div>
+                </div>
+            </div>
 
             <!-- Threshold sensitivity chart carousel -->
-            <div class="mt-3">
-                <h5 class="mb-1"><i class="fas fa-chart-line me-2"></i>Threshold Sensitivity</h5>
-                <p class="text-muted mb-2" style="font-size:0.82rem"><span style="color:#2ecc71;font-weight:700">★ Green star</span> = best threshold &nbsp; <span style="color:#e74c3c;font-weight:700">◆ Red diamond</span> = current (0.5) &nbsp; <span style="color:#aaa;font-weight:700">- - -</span> = fairness limit (0.05)</p>
+            <div class="mt-4">
+                <h5 class="mb-1"><i class="fas fa-chart-line me-2"></i>Threshold Sensitivity Curves</h5>
+                <p class="text-muted mb-2" style="font-size:0.82rem"><span style="color:#2ecc71;font-weight:700">★ Green star</span> = optimal threshold &nbsp; <span style="color:#e74c3c;font-weight:700">◆ Red diamond</span> = current (0.5) &nbsp; <span style="color:#aaa;font-weight:700">- - -</span> = fairness limit (0.05)</p>
                 <div class="carousel-wrapper" id="threshCarousel">
                     <div id="threshSlides"></div>
                     <div class="carousel-controls">
@@ -471,7 +603,7 @@
             </div>
 
             <!-- Sweep table -->
-            <div class="mt-3">
+            <div class="mt-4">
                 <h5 class="mb-2"><i class="fas fa-table me-2"></i>Complete Threshold Sweep</h5>
                 <div class="table-responsive">
                     <table class="table metric-table" style="font-size:0.82rem">
@@ -482,7 +614,7 @@
             </div>
         </div>
 
-        <!-- Glossary -->
+        <!-- ══════════ GLOSSARY ══════════ -->
         <div class="metric-card" id="glossary">
             <div class="collapsible-header" onclick="toggleGlossary()">
                 <h5><i class="fas fa-book me-2"></i>Complete Metric Glossary</h5>
@@ -511,15 +643,15 @@ function scrollToSection(id) {
 }
 
 function enableNavLinks() {
-    ['navRisk', 'navPerformance', 'navFairness', 'navDistribution', 'navThreshold', 'navGlossary'].forEach(id => {
+    ['navSummary', 'navPerformance', 'navFairness', 'navProbability', 'navThreshold', 'navGlossary'].forEach(id => {
         document.getElementById(id).classList.remove('disabled');
     });
 }
 
 // ═══════════════════════════════════════════════════════════
-// CAROUSEL ENGINE — unified state + navigation
+// CAROUSEL ENGINE
 // ═══════════════════════════════════════════════════════════
-const carousels = {}; // { id: { index, total } }
+const carousels = {};
 
 function initCarousel(id, total) {
     carousels[id] = { index: 0, total };
@@ -605,54 +737,58 @@ analyzeBtn.addEventListener('click', async () => {
 function displayResults(data) {
     const R = data.report;
 
-    // Risk
-    document.getElementById('referenceGroupLabel').textContent = R.reference_group;
-    const rb = document.getElementById('riskBadge');
-    rb.textContent = R.risk_assessment.level + ' RISK';
-    rb.className = 'risk-badge ' + R.risk_assessment.level.toLowerCase();
-    document.getElementById('riskScore').textContent = R.risk_assessment.score.toFixed(4);
+    // ══════════ SUMMARY SECTION ══════════
+    document.getElementById('summaryRefGroup').textContent = R.reference_group;
 
-    // Group table
+    const summaryRb = document.getElementById('summaryRiskBadge');
+    summaryRb.textContent = R.risk_assessment.level + ' RISK';
+    summaryRb.className = 'risk-badge ' + R.risk_assessment.level.toLowerCase();
+    document.getElementById('summaryRiskScore').textContent = R.risk_assessment.score.toFixed(4);
+
+    // Threshold analysis summary
+    const thresholdInfo = R.threshold_analysis.overall_threshold_interpretation;
+    document.getElementById('summaryAssessment').textContent = thresholdInfo.assessment;
+    document.getElementById('summaryExplanation').textContent = thresholdInfo.explanation;
+    document.getElementById('summaryRecommendation').textContent = thresholdInfo.recommendation;
+
+    // ══════════ GROUP PERFORMANCE ══════════
     renderGroupTable(R.group_metrics, R.reference_group);
 
-    // ── Performance chart carousel (perf_chart_0 … perf_chart_3) ──
-    const perfNames = ['Accuracy by Group','True Positive Rate (Sensitivity)','False Positive Rate','False Negative Rate'];
+    // Performance chart carousel (5 charts including calibration as 5th)
+    const perfNames = ['Accuracy by Group','True Positive Rate (Sensitivity)','False Positive Rate','False Negative Rate','Calibration: Predicted Probabilities vs Actual Prevalence'];
     let perfHtml = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
         const cls = i === 0 ? 'carousel-slide active' : 'carousel-slide';
         perfHtml += `<div class="${cls}"><img class="chart-img" src="data:image/png;base64,${R.visualizations['perf_chart_'+i]}" alt="${perfNames[i]}"></div>`;
     }
     document.getElementById('perfSlides').innerHTML = perfHtml;
-    initCarousel('perf', 4);
+    initCarousel('perf', 5);
 
-    // Calibration
-    document.getElementById('calibrationChart').src = 'data:image/png;base64,' + R.visualizations.calibration_chart;
-
-    // Fairness marquee + pairwise carousel
+    // ══════════ FAIRNESS METRICS ══════════
     if (R.fairness_metrics) renderFairness(R.fairness_metrics);
 
-    // KS summary + confidence dist carousels
+    // ══════════ PROBABILITY DISTRIBUTION ══════════
     if (R.score_distribution && R.score_distribution.conditional_ks) {
         renderKsSummary(R.score_distribution.conditional_ks);
         renderConfidenceCarousel('neg', R.visualizations.confidence_dist_negative, R.score_distribution.conditional_ks.negative_class, R.reference_group);
         renderConfidenceCarousel('pos', R.visualizations.confidence_dist_positive, R.score_distribution.conditional_ks.positive_class, R.reference_group);
     }
 
-    // Threshold analysis
+    // ══════════ THRESHOLD ANALYSIS ══════════
     if (R.threshold_analysis) renderThresholdSection(R.threshold_analysis, R.visualizations);
 
-    // Glossary
+    // ══════════ GLOSSARY ══════════
     if (R.metric_glossary) renderGlossary(R.metric_glossary);
 
     document.getElementById('resultsSection').style.display = 'block';
-    enableNavLinks(); // Enable sticky nav
+    enableNavLinks();
 
-    // Scroll to the Risk section (first visible card) with proper offset
+    // Scroll to summary
     setTimeout(() => {
-        const riskSection = document.getElementById('risk');
-        if (riskSection) {
+        const summarySection = document.getElementById('summary');
+        if (summarySection) {
             const navHeight = document.querySelector('.sticky-nav').offsetHeight;
-            const targetPos = riskSection.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
+            const targetPos = summarySection.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
             window.scrollTo({ top: targetPos, behavior: 'smooth' });
         }
     }, 100);
@@ -680,10 +816,10 @@ function renderFairness(fm) {
     const summary = fm.summary.max_disparity;
     const sorted = Object.entries(summary).sort((a,b) => b[1]-a[1]);
 
-    // Build cards for horizontal scroll (NO duplication - user scrolls manually)
+    // Build cards for horizontal scroll
     let cards = sorted.map(([name, val]) => {
         const col = val > 0.2 ? 'var(--danger)' : val > 0.1 ? 'var(--warning)' : 'var(--success)';
-        return `<div class="scroll-card"><h6>${name}</h6><div class="val" style="color:${col}">${val.toFixed(4)}</div><small>Max Disparity</small></div>`;
+        return `<div class="scroll-card"><h6>${name}</h6><div class="val" style="color:${col}">${val.toFixed(4)}</div><small>vs reference group</small></div>`;
     }).join('');
     document.getElementById('scrollTrack').innerHTML = cards;
 
@@ -719,9 +855,9 @@ function renderFairness(fm) {
 function interpretMetric(name, val) {
     const a = Math.abs(val);
     if (name.includes('SPD') || name.includes('Statistical Parity')) return a < 0.05 ? 'Similar positive rates' : a < 0.1 ? 'Moderate difference' : 'Significant disparity';
-    if (name.includes('DI') || name.includes('Disparate Impact')) return (val >= 0.8 && val <= 1.2) ? 'Passes 80% rule' : val < 0.8 ? 'Below 80% — potential discrimination' : 'Reverse disparity';
+    if (name.includes('DI') || name.includes('Disparate Impact')) return (val >= 0.8 && val <= 1.2) ? 'Passes 80% rule' : val < 0.8 ? 'Below 80% (potential discrimination)' : 'Reverse disparity';
     if (name.includes('EOD') || name.includes('Equal Opportunity')) return a < 0.05 ? 'Similar detection rates' : a < 0.1 ? 'Moderate difference' : 'Significant disparity';
-    if (name.includes('BR') || name.includes('Balance')) return (val >= 0.8 && val <= 1.2) ? 'Well-balanced' : 'Imbalanced — may affect fairness';
+    if (name.includes('BR') || name.includes('Balance')) return (val >= 0.8 && val <= 1.2) ? 'Well-balanced' : 'Imbalanced (may affect fairness)';
     return a < 0.05 ? 'Minimal disparity' : a < 0.1 ? 'Moderate disparity' : 'Significant disparity';
 }
 
@@ -729,16 +865,13 @@ function interpretMetric(name, val) {
 function renderKsSummary(ks) {
     const s = ks.summary;
     const sev = (s.max_ks_positive_class > 0.2 || s.max_ks_negative_class > 0.2) ? 'danger' : (s.max_ks_positive_class > 0.1 || s.max_ks_negative_class > 0.1) ? 'warning' : 'success';
-    document.getElementById('conditionalKsSummary').innerHTML = `
-        <div class="info-box ${sev}">${s.interpretation}</div>
-        <div class="metric-grid">
-            <div class="metric-box"><h6>Max KS — Diseased (y=1)</h6>
-                <div class="value" style="color:${s.max_ks_positive_class>0.2?'var(--danger)':s.max_ks_positive_class>0.1?'var(--warning)':'var(--success)'}">${s.max_ks_positive_class.toFixed(4)}</div>
-                <small class="text-muted">Affects TPR fairness</small></div>
-            <div class="metric-box"><h6>Max KS — Healthy (y=0)</h6>
-                <div class="value" style="color:${s.max_ks_negative_class>0.2?'var(--danger)':s.max_ks_negative_class>0.1?'var(--warning)':'var(--success)'}">${s.max_ks_negative_class.toFixed(4)}</div>
-                <small class="text-muted">Affects FPR fairness</small></div>
-        </div>`;
+    document.getElementById('conditionalKsSummary').innerHTML = `<div class="info-box ${sev}">${s.interpretation}</div>`;
+
+    const posCol = s.max_ks_positive_class > 0.2 ? 'var(--danger)' : s.max_ks_positive_class > 0.1 ? 'var(--warning)' : 'var(--success)';
+    const negCol = s.max_ks_negative_class > 0.2 ? 'var(--danger)' : s.max_ks_negative_class > 0.1 ? 'var(--warning)' : 'var(--success)';
+
+    document.getElementById('ksPositiveVal').innerHTML = `<span style="color:${posCol}">${s.max_ks_positive_class.toFixed(4)}</span>`;
+    document.getElementById('ksNegativeVal').innerHTML = `<span style="color:${negCol}">${s.max_ks_negative_class.toFixed(4)}</span>`;
 }
 
 // ── Confidence distribution carousel (neg / pos) ──
@@ -763,7 +896,7 @@ function renderConfidenceCarousel(id, charts, ksArr, refGroup) {
                     <div class="metric-box mt-2"><h6>Mean Prob (${g})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_group||0).toFixed(4)}</div></div>
                     <div class="metric-box mt-2"><h6>Mean Prob (${refGroup})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_reference||0).toFixed(4)}</div></div>
                     <div class="info-box ${sevCls} mt-2" style="margin:0.5rem 0 0">
-                        <strong>More Confident:</strong> ${info.more_confident_group||'—'}<br>
+                        <strong>More Confident:</strong> ${info.more_confident_group||'N/A'}<br>
                         <strong>Difference:</strong> ${(info.confidence_difference||0).toFixed(4)}<br><br>
                         ${info.interpretation||''}
                     </div>
@@ -777,29 +910,31 @@ function renderConfidenceCarousel(id, charts, ksArr, refGroup) {
 
 // ── Threshold section ──
 function renderThresholdSection(td, vis) {
-    document.getElementById('overallThresholdInterpretation').innerHTML = td.overall_threshold_interpretation;
-
-    // Averaged
+    // Averaged fairness
     const av = td.threshold_averaged_fairness;
-    document.getElementById('thresholdAveragedContent').innerHTML = `
-        <div class="interpretation-text">${av.interpretation}</div>
-        <div class="metric-grid">
-            ${threshMetricBox('Avg TPR Gap', av.avg_tpr_gap, 0.08, 0.15)}
-            ${threshMetricBox('Avg FPR Gap', av.avg_fpr_gap, 0.08, 0.15)}
-            ${threshMetricBox('Avg Pos Rate Gap', av.avg_pos_rate_gap, 0.08, 0.15)}
-        </div>`;
+    document.getElementById('thresholdAveragedInterpretation').innerHTML = av.interpretation;
+
+    const avgTprCol = av.avg_tpr_gap < 0.08 ? 'var(--success)' : av.avg_tpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)';
+    const avgFprCol = av.avg_fpr_gap < 0.08 ? 'var(--success)' : av.avg_fpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)';
+    const avgPosCol = av.avg_pos_rate_gap < 0.08 ? 'var(--success)' : av.avg_pos_rate_gap < 0.15 ? 'var(--warning)' : 'var(--danger)';
+
+    document.getElementById('avgTprVal').innerHTML = `<span style="color:${avgTprCol}">${av.avg_tpr_gap.toFixed(4)}</span>`;
+    document.getElementById('avgFprVal').innerHTML = `<span style="color:${avgFprCol}">${av.avg_fpr_gap.toFixed(4)}</span>`;
+    document.getElementById('avgPosRateVal').innerHTML = `<span style="color:${avgPosCol}">${av.avg_pos_rate_gap.toFixed(4)}</span>`;
 
     // Stability
     const st = td.fairness_stability_index;
-    document.getElementById('fairnessStabilityContent').innerHTML = `
-        <div class="interpretation-text">${st.interpretation}</div>
-        <div class="metric-grid">
-            ${threshMetricBox('TPR Stability', st.fsi_tpr, 0.2, 0.5)}
-            ${threshMetricBox('FPR Stability', st.fsi_fpr, 0.2, 0.5)}
-            ${threshMetricBox('Pos Rate Stability', st.fsi_pos_rate, 0.2, 0.5)}
-        </div>`;
+    document.getElementById('fairnessStabilityInterpretation').innerHTML = st.interpretation;
 
-    // Threshold chart carousel (threshold_chart_0 … threshold_chart_3)
+    const fsiTprCol = st.fsi_tpr < 0.2 ? 'var(--success)' : st.fsi_tpr < 0.5 ? 'var(--warning)' : 'var(--danger)';
+    const fsiFprCol = st.fsi_fpr < 0.2 ? 'var(--success)' : st.fsi_fpr < 0.5 ? 'var(--warning)' : 'var(--danger)';
+    const fsiPosCol = st.fsi_pos_rate < 0.2 ? 'var(--success)' : st.fsi_pos_rate < 0.5 ? 'var(--warning)' : 'var(--danger)';
+
+    document.getElementById('fsiTprVal').innerHTML = `<span style="color:${fsiTprCol}">${st.fsi_tpr.toFixed(4)}</span>`;
+    document.getElementById('fsiFprVal').innerHTML = `<span style="color:${fsiFprCol}">${st.fsi_fpr.toFixed(4)}</span>`;
+    document.getElementById('fsiPosRateVal').innerHTML = `<span style="color:${fsiPosCol}">${st.fsi_pos_rate.toFixed(4)}</span>`;
+
+    // Threshold chart carousel
     const tNames = ['TPR Gap (Equal Opportunity)','FPR Gap (Equal Odds)','Positive Rate Gap (Demographic Parity)','Accuracy Gap'];
     let tHtml = '';
     for (let i = 0; i < 4; i++) {
@@ -823,15 +958,20 @@ function renderThresholdSection(td, vis) {
     document.getElementById('thresholdSweepBody').innerHTML = tBody;
 }
 
-function threshMetricBox(label, val, lo, hi) {
-    const col = val < lo ? 'var(--success)' : val < hi ? 'var(--warning)' : 'var(--danger)';
-    return `<div class="metric-box"><h6>${label}</h6><div class="value" style="color:${col}">${val.toFixed(4)}</div><small class="text-muted">Threshold-invariant</small></div>`;
-}
-
 // ── Glossary ──
 function renderGlossary(glossary) {
+    // Order: General Performance, Fairness, Probability Distribution, Threshold Analysis
+    const orderedCategories = [
+        "General Performance Metrics",
+        "Fairness Metrics",
+        "Probability Distribution Metrics",
+        "Threshold Analysis Metrics"
+    ];
+
     let html = '';
-    for (const [cat, metrics] of Object.entries(glossary)) {
+    orderedCategories.forEach(cat => {
+        if (!glossary[cat]) return;
+        const metrics = glossary[cat];
         html += `<h5 class="mt-3 mb-2 text-primary">${cat}</h5>`;
         for (const [name, d] of Object.entries(metrics)) {
             html += `<div class="glossary-card">
@@ -845,7 +985,7 @@ function renderGlossary(glossary) {
                 ${d.example?`<div class="example"><strong>Example:</strong> ${d.example}</div>`:''}
             </div>`;
         }
-    }
+    });
     document.getElementById('glossaryCards').innerHTML = html;
 }
 </script>
