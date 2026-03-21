@@ -81,11 +81,11 @@
         .metric-table tr:hover { background: #f9fafb; }
         .badge-ref { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: white; padding: 0.2rem 0.65rem; border-radius: 20px; font-size: 0.72rem; font-weight: 700; margin-left: 0.4rem; }
 
-        /* ── Color Guide (static, above carousel) ── */
+        /* ── Color Guide (now below carousel) ── */
         .color-guide {
             display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-            gap: 1.25rem; padding: 0.75rem 1.25rem; background: #f8fafc;
-            border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 0.75rem;
+            gap: 1.25rem; padding: 0.85rem 1.25rem; background: #f8fafc;
+            border-radius: 10px; border: 1px solid #e2e8f0; margin-top: 1rem;
         }
         .color-guide-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; color: #374151; }
         .cg-swatch { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid rgba(0,0,0,0.18); }
@@ -128,15 +128,15 @@
             scrollbar-color: var(--primary) #e2e8f0;
         }
         .scroll-container::-webkit-scrollbar {
-            height: 8px;
+            height: 10px;
         }
         .scroll-container::-webkit-scrollbar-track {
             background: #e2e8f0;
-            border-radius: 4px;
+            border-radius: 6px;
         }
         .scroll-container::-webkit-scrollbar-thumb {
             background: var(--primary);
-            border-radius: 4px;
+            border-radius: 6px;
         }
         .scroll-container::-webkit-scrollbar-thumb:hover {
             background: var(--secondary);
@@ -158,6 +158,23 @@
         .scroll-card h6 { font-size: 0.72rem; color: #6b7280; font-weight: 600; text-transform: uppercase; margin-bottom: 0.35rem; line-height: 1.3; }
         .scroll-card .val { font-size: 1.55rem; font-weight: 800; }
         .scroll-card small { color: #9ca3af; font-size: 0.7rem; }
+
+        /* Scroll hint indicator */
+        .scroll-hint {
+            text-align: center;
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+            color: #6b7280;
+            font-weight: 600;
+        }
+        .scroll-hint i {
+            margin: 0 0.25rem;
+            animation: scroll-pulse 2s infinite;
+        }
+        @keyframes scroll-pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
 
         /* ── Pairwise comparison row ── */
         .comparison-row { background: #f9fafb; padding: 1rem 1.1rem; border-radius: 10px; border-left: 4px solid #cbd5e1; }
@@ -256,7 +273,7 @@
         /* ── Summary section specific styles ── */
         .summary-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
             gap: 1.5rem;
             margin: 1.5rem 0;
         }
@@ -302,21 +319,10 @@
         }
 
         .summary-assessment {
-            font-size: 1.4rem;
-            font-weight: 800;
+            font-size: 1.3rem;
+            font-weight: 700;
             margin: 0.5rem 0;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .summary-recommendation {
-            background: #f3f4f6;
-            padding: 0.9rem;
-            border-radius: 8px;
-            margin-top: 1rem;
-            font-size: 0.88rem;
-            line-height: 1.5;
+            color: var(--medical-blue);
         }
 
         @media (max-width: 640px) {
@@ -348,7 +354,7 @@
             <div class="sticky-nav-link disabled" id="navFairness" onclick="scrollToSection('fairness')">Fairness Metrics</div>
             <div class="sticky-nav-link disabled" id="navProbability" onclick="scrollToSection('probability')">Probability Analysis</div>
             <div class="sticky-nav-link disabled" id="navThreshold" onclick="scrollToSection('threshold')">Threshold Analysis</div>
-            <div class="sticky-nav-link disabled" id="navGlossary" onclick="scrollToSection('glossary')">Metrics Glossary</div>
+            <div class="sticky-nav-link disabled" id="navGlossary" onclick="scrollToSection('glossary', true)">Metrics Glossary</div>
         </div>
     </div>
 </div>
@@ -395,7 +401,7 @@
 
         <!-- ══════════ SUMMARY SECTION ══════════ -->
         <div class="metric-card" id="summary">
-            <h3><i class="fas fa-clipboard-check"></i>Executive Summary &amp; Recommendations</h3>
+            <h3><i class="fas fa-clipboard-check"></i>Executive Summary</h3>
 
             <div class="info-box">
                 <strong><i class="fas fa-star text-warning me-2"></i>Reference Group: <span id="summaryRefGroup" class="text-primary"></span></strong>
@@ -407,7 +413,7 @@
                 <div class="summary-box">
                     <div class="summary-box-header">
                         <div class="summary-box-icon"><i class="fas fa-exclamation-triangle"></i></div>
-                        <h4>Overall Risk</h4>
+                        <h4>Overall Risk Level</h4>
                     </div>
                     <div class="text-center">
                         <div class="risk-badge" id="summaryRiskBadge">…</div>
@@ -416,26 +422,14 @@
                     </div>
                 </div>
 
-                <!-- Threshold Analysis Assessment -->
+                <!-- Fairness Characteristics -->
                 <div class="summary-box">
                     <div class="summary-box-header">
-                        <div class="summary-box-icon"><i class="fas fa-sliders-h"></i></div>
-                        <h4>Fairness Type</h4>
+                        <div class="summary-box-icon"><i class="fas fa-chart-line"></i></div>
+                        <h4>Fairness Characteristics</h4>
                     </div>
                     <div class="summary-assessment" id="summaryAssessment">…</div>
-                    <p id="summaryExplanation" style="font-size:0.88rem; line-height:1.5; margin-top:0.5rem">…</p>
-                </div>
-
-                <!-- Recommendation -->
-                <div class="summary-box">
-                    <div class="summary-box-header">
-                        <div class="summary-box-icon"><i class="fas fa-lightbulb"></i></div>
-                        <h4>Recommendation</h4>
-                    </div>
-                    <div class="summary-recommendation">
-                        <strong style="color:var(--medical-blue)">Action Required:</strong>
-                        <p id="summaryRecommendation" style="margin:0.5rem 0 0; line-height:1.6">…</p>
-                    </div>
+                    <p id="summaryExplanation" style="font-size:0.88rem; line-height:1.6; margin-top:0.5rem; color:#4b5563">…</p>
                 </div>
             </div>
         </div>
@@ -446,18 +440,19 @@
 
             <div class="metric-table" id="groupMetricsTable"></div>
 
-            <!-- Color guide -->
-            <div class="color-guide mt-3">
-                <div class="color-guide-item"><div class="cg-swatch gold"></div>Reference group</div>
-                <div class="color-guide-item"><div class="cg-swatch green"></div>Better than reference</div>
-                <div class="color-guide-item"><div class="cg-swatch red"></div>Worse than reference</div>
-                <div class="color-guide-item"><div class="cg-line"></div>Ideal value</div>
-            </div>
-
             <!-- Performance chart carousel -->
             <h5 class="mt-4 mb-2"><i class="fas fa-chart-bar me-2"></i>Metric Comparisons</h5>
             <div class="carousel-wrapper" id="perfCarousel">
                 <div id="perfSlides"></div>
+
+                <!-- Color guide ABOVE carousel controls -->
+                <div class="color-guide" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+                    <div class="color-guide-item"><div class="cg-swatch gold"></div>Reference group</div>
+                    <div class="color-guide-item"><div class="cg-swatch green"></div>Better than reference</div>
+                    <div class="color-guide-item"><div class="cg-swatch red"></div>Worse than reference</div>
+                    <div class="color-guide-item"><div class="cg-line"></div>Ideal value</div>
+                </div>
+
                 <div class="carousel-controls">
                     <button class="carousel-btn" id="perfPrev" onclick="carousel('perf',-1)"><i class="fas fa-chevron-left"></i> Prev</button>
                     <span class="carousel-indicator"><span id="perfCur">1</span> / <span id="perfTotal">5</span></span>
@@ -471,8 +466,9 @@
             <h3><i class="fas fa-balance-scale-right"></i>Fairness Metrics Analysis</h3>
             <p class="text-muted mb-3">Maximum disparities across all group comparisons to the reference group</p>
 
-            <!-- Horizontal scroll for summary pills -->
+            <!-- Horizontal scroll for summary pills with permanent scrollbar and hint -->
             <div class="scroll-container"><div class="scroll-track" id="scrollTrack"></div></div>
+            <div class="scroll-hint"><i class="fas fa-arrows-alt-h"></i> Scroll horizontally to view all metrics <i class="fas fa-arrows-alt-h"></i></div>
 
             <!-- Pairwise carousel -->
             <h5 class="mt-4 mb-2"><i class="fas fa-exchange-alt me-2"></i>Pairwise Group Comparisons</h5>
@@ -633,9 +629,20 @@
 // ═══════════════════════════════════════════════════════════
 // NAVIGATION
 // ═══════════════════════════════════════════════════════════
-function scrollToSection(id) {
+function scrollToSection(id, openGlossary = false) {
     const elem = document.getElementById(id);
     if (elem) {
+        // If it's the glossary and openGlossary is true, expand it first
+        if (id === 'glossary' && openGlossary) {
+            const content = document.getElementById('glossaryContent');
+            const icon = document.getElementById('glossaryIcon');
+            if (!content.classList.contains('active')) {
+                content.classList.add('active');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+            }
+        }
+
         const navHeight = document.querySelector('.sticky-nav').offsetHeight;
         const targetPos = elem.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
         window.scrollTo({ top: targetPos, behavior: 'smooth' });
@@ -688,6 +695,63 @@ const dropZone   = document.getElementById('dropZone');
 const fileInput  = document.getElementById('csvFile');
 const analyzeBtn = document.getElementById('analyzeBtn');
 
+function getAuditEndpoint() {
+    if (window.location.protocol === 'file:') {
+        return null;
+    }
+    if (window.location.origin.startsWith('http://') || window.location.origin.startsWith('https://')) {
+        return `${window.location.origin}/audit`;
+    }
+    return null;
+}
+
+function getAuditEndpoints() {
+    const endpoints = [];
+    const primary = getAuditEndpoint();
+
+    if (primary) endpoints.push(primary);
+
+    for (const fallback of [
+        'http://127.0.0.1:5000/audit',
+        'http://localhost:5000/audit',
+        'http://127.0.0.1:5050/audit',
+        'http://localhost:5050/audit'
+    ]) {
+        if (!endpoints.includes(fallback)) endpoints.push(fallback);
+    }
+
+    return endpoints;
+}
+
+async function submitAuditRequest(fd) {
+    const endpoints = getAuditEndpoints();
+    let lastError = null;
+
+    for (const endpoint of endpoints) {
+        try {
+            const res = await fetch(endpoint, { method: 'POST', body: fd });
+            const text = await res.text();
+            let data;
+
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                throw new Error(`Server returned a non-JSON response from ${endpoint}`);
+            }
+
+            if (!res.ok) {
+                throw new Error(data.error || `Request failed with status ${res.status} from ${endpoint}`);
+            }
+
+            return { data, endpoint };
+        } catch (error) {
+            lastError = error;
+        }
+    }
+
+    throw lastError || new Error('All audit endpoints failed');
+}
+
 dropZone.addEventListener('click', () => fileInput.click());
 dropZone.addEventListener('dragover', e => e.preventDefault());
 dropZone.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
@@ -723,11 +787,13 @@ analyzeBtn.addEventListener('click', async () => {
     document.getElementById('resultsSection').style.display = 'none';
 
     try {
-        const res  = await fetch('/audit', { method: 'POST', body: fd });
-        const data = await res.json();
+        const { data, endpoint } = await submitAuditRequest(fd);
+        console.log('Audit request succeeded via:', endpoint);
         if (data.success) displayResults(data);
         else alert('Error: ' + data.error);
-    } catch (e) { alert('Error: ' + e.message); }
+    } catch (e) {
+        alert('Error: ' + e.message + '. Make sure the Flask app is running on http://127.0.0.1:5000 or http://127.0.0.1:5050.');
+    }
     finally { document.getElementById('loadingSpinner').style.display = 'none'; }
 });
 
@@ -745,11 +811,10 @@ function displayResults(data) {
     summaryRb.className = 'risk-badge ' + R.risk_assessment.level.toLowerCase();
     document.getElementById('summaryRiskScore').textContent = R.risk_assessment.score.toFixed(4);
 
-    // Threshold analysis summary
-    const thresholdInfo = R.threshold_analysis.overall_threshold_interpretation;
-    document.getElementById('summaryAssessment').textContent = thresholdInfo.assessment;
-    document.getElementById('summaryExplanation').textContent = thresholdInfo.explanation;
-    document.getElementById('summaryRecommendation').textContent = thresholdInfo.recommendation;
+    // Use comprehensive summary
+    const summary = R.comprehensive_summary;
+    document.getElementById('summaryAssessment').textContent = summary.assessment;
+    document.getElementById('summaryExplanation').textContent = summary.explanation;
 
     // ══════════ GROUP PERFORMANCE ══════════
     renderGroupTable(R.group_metrics, R.reference_group);
@@ -804,7 +869,12 @@ function renderGroupTable(metrics, refGroup) {
         const isRef = g === refGroup;
         const style = isRef ? ' style="background:linear-gradient(135deg,#fef3c7,#fde68a);font-weight:600"' : '';
         h += `<tr${style}><td>${g}${isRef ? '<span class="badge-ref">REF</span>' : ''}</td>`;
-        cols.forEach(c => { const v = metrics[c][g]; h += `<td>${typeof v==='number' ? v.toFixed(4) : v}</td>`; });
+        cols.forEach(c => {
+            const v = metrics[c][g];
+            // Format Size as whole number, others with 4 decimals
+            const formatted = c === 'n' ? v : (typeof v === 'number' ? v.toFixed(4) : v);
+            h += `<td>${formatted}</td>`;
+        });
         h += '</tr>';
     });
     h += '</tbody></table></div>';

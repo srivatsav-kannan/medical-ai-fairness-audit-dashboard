@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, brier_score_loss
@@ -44,7 +45,7 @@ class EnhancedFairnessAuditor:
         total = len(y_t)
 
         return {
-            "n": len(y_t),
+            "n": int(len(y_t)),  # Convert to int for whole numbers
             "prevalence": np.mean(y_t),
             "positive_rate": np.mean(y_p),
             "accuracy": (tp + tn) / total,
@@ -230,9 +231,15 @@ class EnhancedFairnessAuditor:
         if ks < 0.1:
             return f"Similar confidence distributions for {class_type} cases across groups"
         elif ks < 0.2:
-            return f"Moderate confidence disparity: {more_confident_group} receives {conf_diff:.3f} higher average probability for {class_type} cases"
+            if class_type == "negative":
+                return f"Moderate confidence disparity: {more_confident_group} shows {conf_diff:.3f} greater confidence for {class_type} cases (lower probabilities indicate higher confidence for negative predictions)"
+            else:
+                return f"Moderate confidence disparity: {more_confident_group} receives {conf_diff:.3f} higher average probability for {class_type} cases"
         else:
-            return f"Large confidence disparity: {more_confident_group} systematically receives {conf_diff:.3f} higher probabilities for {class_type} cases"
+            if class_type == "negative":
+                return f"Large confidence disparity: {more_confident_group} systematically shows {conf_diff:.3f} greater confidence for {class_type} cases (lower probabilities indicate higher confidence for negative predictions)"
+            else:
+                return f"Large confidence disparity: {more_confident_group} systematically receives {conf_diff:.3f} higher probabilities for {class_type} cases"
 
     def _interpret_conditional_ks_summary(self, max_ks_pos, max_ks_neg):
         explanation = "<strong>Confidence Disparities in Correct Predictions:</strong> This analysis examines whether the model assigns systematically different probability scores to different groups when making correct predictions. We compare: (1) True Positives (diseased patients correctly identified, prob ≥ 0.5), and (2) True Negatives (healthy patients correctly identified, prob < 0.5). Large disparities reveal whether the model is systematically less confident about certain groups even when it gets the answer right.<br><br>"
@@ -312,9 +319,7 @@ class EnhancedFairnessAuditor:
             "fairness_stability_index": {
                 "fsi_tpr": fsi_tpr, "fsi_fpr": fsi_fpr, "fsi_pos_rate": fsi_pos_rate,
                 "interpretation": self._interpret_fairness_stability(fsi_tpr, fsi_fpr, fsi_pos_rate)
-            },
-            "overall_threshold_interpretation": self._interpret_overall_threshold_analysis(df, min_tpr_gap, fsi_tpr,
-                                                                                           avg_tpr_gap, avg_fpr_gap)
+            }
         }
 
     def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr, avg_pos_rate):
@@ -335,31 +340,94 @@ class EnhancedFairnessAuditor:
         else:
             return "Low threshold sensitivity. Fairness remains stable across thresholds, indicating more consistent confidence patterns across groups."
 
-    def _interpret_overall_threshold_analysis(self, df, min_tpr_gap, fsi_tpr, avg_tpr_gap, avg_fpr_gap):
-        """Generate overall assessment and recommendation"""
-        max_avg = max(avg_tpr_gap, avg_fpr_gap)
+    def generate_comprehensive_summary(self):
+        """Generate a truly comprehensive fairness overview examining all dimensions"""
+
+        # Get all the metrics we need
+        df = self.audit_table()
+        gaps, norms = self.disparity_metrics()
+        fairness_metrics = self.compute_fairness_metrics()
+        ks_results = self.score_distribution_disparity()
+        threshold_analysis = self.comprehensive_threshold_analysis()
+
+        summary_parts = []
+
+        # 1. OUTCOME FAIRNESS - Look at actual fairness metric disparities
+        max_disparities = fairness_metrics['summary']['max_disparity']
+        spd = max_disparities.get('SPD (Statistical Parity Difference)', 0)
+        eod = max_disparities.get('EOD (Equal Opportunity Difference)', 0)
+        di = max_disparities.get('DI (Disparate Impact)', 1.0)
+        aaod = max_disparities.get('AAOD (Average Absolute Odds Difference)', 0)
+
+        # Outcome fairness assessment
+        if spd > 0.15 or eod > 0.15:
+            summary_parts.append(
+                f"Large outcome disparities detected: groups differ by up to {max(spd, eod):.3f} in positive prediction rates (SPD: {spd:.3f}) and detection rates (EOD: {eod:.3f}).")
+        elif spd > 0.08 or eod > 0.08:
+            summary_parts.append(
+                f"Moderate outcome disparities present: statistical parity difference of {spd:.3f} and equal opportunity difference of {eod:.3f}.")
+        else:
+            summary_parts.append(
+                f"Outcome fairness is relatively good with low disparities (SPD: {spd:.3f}, EOD: {eod:.3f}).")
+
+        if di < 0.8:
+            summary_parts.append(
+                f"Disparate impact ratio of {di:.3f} falls below the legal 80% threshold, indicating potential discrimination.")
+
+        # 2. PROBABILITY DISTRIBUTION FAIRNESS
+        ks_summary = ks_results['conditional_ks']['summary']
+        max_ks_pos = ks_summary['max_ks_positive_class']
+        max_ks_neg = ks_summary['max_ks_negative_class']
+
+        if max_ks_pos > 0.2 or max_ks_neg > 0.2:
+            summary_parts.append(
+                f"The model assigns systematically different confidence levels to groups even for correct predictions (KS statistics: {max_ks_pos:.3f} for diseased, {max_ks_neg:.3f} for healthy cases), revealing distributional bias in learned representations.")
+        elif max_ks_pos > 0.1 or max_ks_neg > 0.1:
+            summary_parts.append(
+                f"Moderate confidence distribution differences observed (KS: {max_ks_pos:.3f} positive, {max_ks_neg:.3f} negative), suggesting some systematic patterns in how the model assigns probabilities to different groups.")
+
+        # 3. ERROR RATE DISPARITIES
+        tpr_gap = gaps['TPR Gap (Equal Opportunity)']
+        fpr_gap = gaps['FPR Gap']
+
+        if tpr_gap > 0.15 or fpr_gap > 0.15:
+            summary_parts.append(
+                f"Substantial error rate disparities exist: TPR gap of {tpr_gap:.3f} and FPR gap of {fpr_gap:.3f} mean different groups experience very different accuracy profiles.")
+        elif tpr_gap > 0.08 or fpr_gap > 0.08:
+            summary_parts.append(
+                f"Noticeable differences in error rates across groups (TPR gap: {tpr_gap:.3f}, FPR gap: {fpr_gap:.3f}).")
+
+        # 4. THRESHOLD CHARACTERISTICS
+        fsi = threshold_analysis['fairness_stability_index']
+        avg_fairness = threshold_analysis['threshold_averaged_fairness']
+        fsi_tpr = fsi['fsi_tpr']
+        avg_tpr_gap = avg_fairness['avg_tpr_gap']
 
         if fsi_tpr > 0.5:
-            assessment = "High Threshold Sensitivity"
-            explanation = "Fairness varies dramatically with threshold choice. This suggests the model's learned confidence distributions are fundamentally different across groups—the model assigns systematically different probability scores even when outcomes are the same. Apparent fairness at certain thresholds may be coincidental rather than reflecting truly fair learned patterns."
-            recommendation = "Model retraining recommended. Consider: (1) balanced sampling, (2) fairness-aware loss functions, (3) representation learning techniques to ensure groups receive similar confidence distributions for similar outcomes."
-        elif min_tpr_gap < 0.05 and max_avg < 0.08:
-            assessment = "Threshold-Optimizable"
-            explanation = "While confidence distributions show some differences, fairness is achievable through threshold selection. The model's probability assignments support fair outcomes with proper calibration."
-            recommendation = "Threshold optimization sufficient. Use group-specific thresholds or optimize for your fairness objective (equal opportunity, demographic parity, etc.)."
-        elif max_avg > 0.15:
-            assessment = "High Distributional Bias"
-            explanation = "Large fairness gaps persist across all thresholds, indicating fundamental differences in how the model represents different groups. The learned confidence patterns are systematically biased."
-            recommendation = "Model retraining strongly recommended. Current model shows pervasive bias that cannot be fixed through threshold adjustment alone."
+            summary_parts.append(
+                f"Fairness is highly unstable across thresholds (FSI: {fsi_tpr:.3f}), suggesting threshold choice alone cannot adequately address fairness issues.")
+        elif avg_tpr_gap > 0.12:
+            summary_parts.append(
+                f"Average fairness gaps of {avg_tpr_gap:.3f} across thresholds indicate persistent disparities that are not threshold-dependent.")
+        elif threshold_analysis['best_thresholds']['min_tpr_gap'] < 0.05:
+            summary_parts.append(
+                f"Some thresholds achieve better fairness (min TPR gap: {threshold_analysis['best_thresholds']['min_tpr_gap']:.3f}), suggesting potential for threshold optimization.")
+
+        # Combine into cohesive explanation
+        explanation = " ".join(summary_parts)
+
+        # Overall assessment
+        worst_case = norms["Worst-case disparity (L∞)"]
+        if worst_case > 0.2 or di < 0.8:
+            assessment = "Significant fairness issues across multiple dimensions"
+        elif worst_case > 0.1 or max_ks_pos > 0.15:
+            assessment = "Moderate fairness concerns in several areas"
         else:
-            assessment = "Moderate Distributional Differences"
-            explanation = "Threshold choice affects fairness, but significant confidence disparities remain even at optimal thresholds. This suggests underlying differences in how the model represents different groups."
-            recommendation = "Consider both approaches: (1) short-term threshold optimization for immediate improvement, (2) long-term model retraining with fairness constraints for better fundamental fairness."
+            assessment = "Relatively fair with minor disparities"
 
         return {
             "assessment": assessment,
-            "explanation": explanation,
-            "recommendation": recommendation
+            "explanation": explanation
         }
 
     def generate_visualizations(self, reference_group, threshold_analysis):
@@ -701,6 +769,9 @@ class EnhancedFairnessAuditor:
         else:
             risk_level, risk_color = "LOW", "success"
 
+        # Generate comprehensive summary
+        comprehensive_summary = self.generate_comprehensive_summary()
+
         return {
             "group_metrics": df.round(4).to_dict(),
             "reference_group": reference_group,
@@ -709,6 +780,7 @@ class EnhancedFairnessAuditor:
             "fairness_metrics": fairness_metrics,
             "score_distribution": ks,
             "threshold_analysis": threshold_analysis,
+            "comprehensive_summary": comprehensive_summary,
             "visualizations": visualizations,
             "metric_glossary": self._get_metric_glossary(),
             "risk_assessment": {"level": risk_level, "color": risk_color, "score": float(worst_case_disparity)}
@@ -729,13 +801,22 @@ def audit():
         file = request.files['file']
         protected_col = request.form.get('protected_attribute', 'race')
         df = pd.read_csv(file)
+        required_cols = ['y_true', 'y_pred', 'y_prob']
 
-        for col in ['y_true', 'y_pred', 'y_prob']:
+        for col in required_cols:
             if col not in df.columns:
                 return jsonify({"error": f"Missing required column: {col}"}), 400
 
         if protected_col not in df.columns:
-            return jsonify({"error": f"Protected attribute column '{protected_col}' not found"}), 400
+            candidate_cols = [col for col in df.columns if col not in required_cols]
+            if len(candidate_cols) == 1:
+                protected_col = candidate_cols[0]
+            else:
+                return jsonify({
+                    "error": f"Protected attribute column '{protected_col}' not found",
+                    "available_columns": list(df.columns),
+                    "candidate_protected_attributes": candidate_cols
+                }), 400
 
         auditor = EnhancedFairnessAuditor(
             y_true=df['y_true'], y_pred=df['y_pred'],
@@ -753,8 +834,9 @@ def audit():
         })
     except Exception as e:
         import traceback
+        print("Failure")
         return jsonify({"error": str(e), "traceback": traceback.format_exc()}), 500
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=int(os.environ.get("FAIRNESS_AUDIT_PORT", "5000")))
