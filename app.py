@@ -22,11 +22,30 @@ class EnhancedFairnessAuditor:
     Comprehensive fairness auditor with all standard metrics and threshold-aware analysis
     """
 
+    FAIRNESS_SCORE_NORMALIZERS = {
+        "TPR Gap (Equal Opportunity)": 1.0,
+        "FPR Gap": 1.0,
+        "Accuracy Gap": 1.0,
+        "Calibration Gap (Brier)": 1.0,
+        "Error Rate Gap": 1.0,
+        "Error Asymmetry Gap": 2.0,
+        "Worst-case disparity (L∞)": 1.0,
+        "Overall disparity (L2)": 2.0,
+        "EOD (Equal Opportunity Difference)": 1.0,
+        "Error Rate Difference": 1.0,
+        "Error Asymmetry Difference": 2.0,
+        "AAOD (Average Absolute Odds Difference)": 1.0,
+        "KS Positive": 1.0,
+        "KS Negative": 1.0,
+        "Avg TPR Gap": 1.0,
+        "Avg FPR Gap": 1.0,
+    }
+
     def __init__(self, y_true, y_pred, y_prob, protected_attribute):
         self.y_true = np.asarray(y_true)
         self.y_pred = np.asarray(y_pred)
         self.y_prob = np.asarray(y_prob)
-        self.protected = np.asarray(protected_attribute)
+        self.protected = np.asarray(protected_attribute).astype(str)
         self.groups = np.unique(self.protected)
 
     def _compute_group_metrics(self, mask):
@@ -71,6 +90,9 @@ class EnhancedFairnessAuditor:
             rows[g] = self._compute_group_metrics(self.protected == g)
         return pd.DataFrame(rows).T
 
+    def overall_metrics(self):
+        return self._compute_group_metrics(np.ones(len(self.y_true), dtype=bool))
+
     def compute_fairness_metrics(self):
         df = self.audit_table()
         metrics = {}
@@ -79,49 +101,28 @@ class EnhancedFairnessAuditor:
         for group in df.index:
             group_str = str(group)
             if group_str != ref_group:
-                ref_positive_rate = df.loc[ref_group, 'positive_rate']
-                group_positive_rate = df.loc[group, 'positive_rate']
                 ref_tpr = df.loc[ref_group, 'recall_tpr']
                 group_tpr = df.loc[group, 'recall_tpr']
                 ref_fpr = df.loc[ref_group, 'fpr']
                 group_fpr = df.loc[group, 'fpr']
+                ref_error_rate = df.loc[ref_group, 'error_rate']
+                group_error_rate = df.loc[group, 'error_rate']
+                ref_error_asymmetry = df.loc[ref_group, 'error_asymmetry']
+                group_error_asymmetry = df.loc[group, 'error_asymmetry']
 
-                spd = group_positive_rate - ref_positive_rate
-                di = group_positive_rate / ref_positive_rate if ref_positive_rate > 0 else np.nan
                 eod = group_tpr - ref_tpr
-                eod_tpr = group_tpr - ref_tpr
-                eod_fpr = group_fpr - ref_fpr
                 abad = (abs(group_fpr - ref_fpr) + abs(group_tpr - ref_tpr)) / 2
                 aeord = ((group_fpr / ref_fpr if ref_fpr > 0 else 1) +
                          (group_tpr / ref_tpr if ref_tpr > 0 else 1)) / 2 - 1
-
-                total_positive = df['tp'].sum() + df['fn'].sum()
-                total_negative = df['fp'].sum() + df['tn'].sum()
-                group_positive_pct = (df.loc[group, 'tp'] + df.loc[
-                    group, 'fn']) / total_positive if total_positive > 0 else 0
-                group_negative_pct = (df.loc[group, 'fp'] + df.loc[
-                    group, 'tn']) / total_negative if total_negative > 0 else 0
-                group_pred_positive_pct = (df.loc[group, 'tp'] + df.loc[group, 'fp']) / (
-                        df['tp'].sum() + df['fp'].sum()) if (df['tp'].sum() + df['fp'].sum()) > 0 else 0
-
-                nip = group_pred_positive_pct - group_positive_pct
-                nin = group_pred_positive_pct - group_negative_pct
-
-                group_n = df.loc[group, 'n']
-                ref_n = df.loc[ref_group, 'n']
-                br = (group_n / ref_n) if ref_n > 0 else np.nan
+                error_rate_diff = group_error_rate - ref_error_rate
+                error_asymmetry_diff = group_error_asymmetry - ref_error_asymmetry
 
                 metrics[f"{group_str}_vs_{ref_group}"] = {
-                    "SPD (Statistical Parity Difference)": float(spd),
-                    "DI (Disparate Impact)": float(di),
                     "EOD (Equal Opportunity Difference)": float(eod),
-                    "EOO_TPR (Equalized Odds - TPR)": float(eod_tpr),
-                    "EOO_FPR (Equalized Odds - FPR)": float(eod_fpr),
+                    "Error Rate Difference": float(error_rate_diff),
+                    "Error Asymmetry Difference": float(error_asymmetry_diff),
                     "AAOD (Average Absolute Odds Difference)": float(abad),
-                    "AEORD (Average Equalized Odds Ratio Difference)": float(aeord),
-                    "NIP (Normalized Positive Difference)": float(nip),
-                    "NIN (Normalized Negative Difference)": float(nin),
-                    "BR (Balance Ratio)": float(br)
+                    "AEORD (Average Equalized Odds Ratio Difference)": float(aeord)
                 }
 
         all_values = {}
@@ -146,18 +147,60 @@ class EnhancedFairnessAuditor:
     def disparity_metrics(self):
         df = self.audit_table()
         gaps = {
-            "Positive Rate Gap": df["positive_rate"].max() - df["positive_rate"].min(),
             "TPR Gap (Equal Opportunity)": df["recall_tpr"].max() - df["recall_tpr"].min(),
             "FPR Gap": df["fpr"].max() - df["fpr"].min(),
             "Accuracy Gap": df["accuracy"].max() - df["accuracy"].min(),
             "Calibration Gap (Brier)": df["brier"].max() - df["brier"].min(),
+            "Error Rate Gap": df["error_rate"].max() - df["error_rate"].min(),
+            "Error Asymmetry Gap": df["error_asymmetry"].max() - df["error_asymmetry"].min(),
         }
-        gaps_array = np.array(list(gaps.values()))
+        gaps_array = np.array([
+            gaps["TPR Gap (Equal Opportunity)"],
+            gaps["FPR Gap"],
+            gaps["Accuracy Gap"],
+            gaps["Calibration Gap (Brier)"],
+        ])
         norms = {
             "Worst-case disparity (L∞)": np.nanmax(gaps_array),
             "Overall disparity (L2)": np.sqrt(np.nansum(gaps_array ** 2)),
         }
         return gaps, norms
+
+    def compute_fairness_score(self, gaps, norms, fairness_metrics, ks_results, threshold_analysis):
+        max_disparities = fairness_metrics["summary"]["max_disparity"]
+        ks_summary = ks_results["conditional_ks"]["summary"]
+        avg_fairness = threshold_analysis["threshold_averaged_fairness"]
+
+        metric_values = {
+            "TPR Gap (Equal Opportunity)": gaps.get("TPR Gap (Equal Opportunity)", np.nan),
+            "FPR Gap": gaps.get("FPR Gap", np.nan),
+            "Accuracy Gap": gaps.get("Accuracy Gap", np.nan),
+            "Calibration Gap (Brier)": gaps.get("Calibration Gap (Brier)", np.nan),
+            "Error Rate Gap": gaps.get("Error Rate Gap", np.nan),
+            "Error Asymmetry Gap": gaps.get("Error Asymmetry Gap", np.nan),
+            "Worst-case disparity (L∞)": norms.get("Worst-case disparity (L∞)", np.nan),
+            "Overall disparity (L2)": norms.get("Overall disparity (L2)", np.nan),
+            "EOD (Equal Opportunity Difference)": max_disparities.get("EOD (Equal Opportunity Difference)", np.nan),
+            "Error Rate Difference": max_disparities.get("Error Rate Difference", np.nan),
+            "Error Asymmetry Difference": max_disparities.get("Error Asymmetry Difference", np.nan),
+            "AAOD (Average Absolute Odds Difference)": max_disparities.get("AAOD (Average Absolute Odds Difference)", np.nan),
+            "KS Positive": ks_summary.get("max_ks_positive_class", np.nan),
+            "KS Negative": ks_summary.get("max_ks_negative_class", np.nan),
+            "Avg TPR Gap": avg_fairness.get("avg_tpr_gap", np.nan),
+            "Avg FPR Gap": avg_fairness.get("avg_fpr_gap", np.nan),
+        }
+
+        normalized_components = []
+        for metric_name, normalizer in self.FAIRNESS_SCORE_NORMALIZERS.items():
+            value = metric_values.get(metric_name, np.nan)
+            if np.isnan(value):
+                continue
+            normalized_components.append(float(np.clip(value / normalizer, 0.0, 1.0)))
+
+        if not normalized_components:
+            return np.nan
+
+        return float(np.clip(np.mean(normalized_components), 0.0, 1.0))
 
     def score_distribution_disparity(self):
         conditional_ks = self._compute_conditional_ks()
@@ -275,30 +318,24 @@ class EnhancedFairnessAuditor:
                 "threshold": float(t),
                 "TPR_gap": float(gaps["TPR Gap (Equal Opportunity)"]),
                 "FPR_gap": float(gaps["FPR Gap"]),
-                "Positive_rate_gap": float(gaps["Positive Rate Gap"]),
                 "Accuracy_gap": float(gaps["Accuracy Gap"])
             })
 
         df = pd.DataFrame(threshold_data)
         min_tpr_gap = df["TPR_gap"].min()
         min_fpr_gap = df["FPR_gap"].min()
-        min_pos_rate_gap = df["Positive_rate_gap"].min()
         threshold_at_min_tpr = df.loc[df["TPR_gap"].idxmin(), "threshold"]
         threshold_at_min_fpr = df.loc[df["FPR_gap"].idxmin(), "threshold"]
-        threshold_at_min_pos_rate = df.loc[df["Positive_rate_gap"].idxmin(), "threshold"]
 
         t_range = thresholds[-1] - thresholds[0]
         avg_tpr_gap = float(np.trapz(df["TPR_gap"], df["threshold"]) / t_range)
         avg_fpr_gap = float(np.trapz(df["FPR_gap"], df["threshold"]) / t_range)
-        avg_pos_rate_gap = float(np.trapz(df["Positive_rate_gap"], df["threshold"]) / t_range)
 
         tpr_slopes = np.abs(np.diff(df["TPR_gap"]) / np.diff(df["threshold"]))
         fpr_slopes = np.abs(np.diff(df["FPR_gap"]) / np.diff(df["threshold"]))
-        pos_rate_slopes = np.abs(np.diff(df["Positive_rate_gap"]) / np.diff(df["threshold"]))
 
         fsi_tpr = float(np.max(tpr_slopes)) if len(tpr_slopes) > 0 else 0.0
         fsi_fpr = float(np.max(fpr_slopes)) if len(fpr_slopes) > 0 else 0.0
-        fsi_pos_rate = float(np.max(pos_rate_slopes)) if len(pos_rate_slopes) > 0 else 0.0
 
         self.y_pred = original_pred
 
@@ -306,24 +343,21 @@ class EnhancedFairnessAuditor:
             "threshold_sweep": df.to_dict('records'),
             "best_thresholds": {
                 "min_tpr_gap": float(min_tpr_gap), "min_fpr_gap": float(min_fpr_gap),
-                "min_pos_rate_gap": float(min_pos_rate_gap),
                 "threshold_at_min_tpr": float(threshold_at_min_tpr),
-                "threshold_at_min_fpr": float(threshold_at_min_fpr),
-                "threshold_at_min_pos_rate": float(threshold_at_min_pos_rate)
+                "threshold_at_min_fpr": float(threshold_at_min_fpr)
             },
             "threshold_averaged_fairness": {
-                "avg_tpr_gap": avg_tpr_gap, "avg_fpr_gap": avg_fpr_gap, "avg_pos_rate_gap": avg_pos_rate_gap,
-                "interpretation": self._interpret_threshold_averaged_fairness(avg_tpr_gap, avg_fpr_gap,
-                                                                              avg_pos_rate_gap)
+                "avg_tpr_gap": avg_tpr_gap, "avg_fpr_gap": avg_fpr_gap,
+                "interpretation": self._interpret_threshold_averaged_fairness(avg_tpr_gap, avg_fpr_gap)
             },
             "fairness_stability_index": {
-                "fsi_tpr": fsi_tpr, "fsi_fpr": fsi_fpr, "fsi_pos_rate": fsi_pos_rate,
-                "interpretation": self._interpret_fairness_stability(fsi_tpr, fsi_fpr, fsi_pos_rate)
+                "fsi_tpr": fsi_tpr, "fsi_fpr": fsi_fpr,
+                "interpretation": self._interpret_fairness_stability(fsi_tpr, fsi_fpr)
             }
         }
 
-    def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr, avg_pos_rate):
-        max_avg = max(avg_tpr, avg_fpr, avg_pos_rate)
+    def _interpret_threshold_averaged_fairness(self, avg_tpr, avg_fpr):
+        max_avg = max(avg_tpr, avg_fpr)
         if max_avg > 0.15:
             return "High threshold-invariant unfairness. The model shows substantial disparities across the entire threshold range, suggesting fundamental distributional differences in learned confidence patterns."
         elif max_avg > 0.08:
@@ -331,8 +365,8 @@ class EnhancedFairnessAuditor:
         else:
             return "Low threshold-invariant unfairness. The model maintains relatively fair performance across thresholds."
 
-    def _interpret_fairness_stability(self, fsi_tpr, fsi_fpr, fsi_pos_rate):
-        max_fsi = max(fsi_tpr, fsi_fpr, fsi_pos_rate)
+    def _interpret_fairness_stability(self, fsi_tpr, fsi_fpr):
+        max_fsi = max(fsi_tpr, fsi_fpr)
         if max_fsi > 0.5:
             return "High sensitivity to threshold changes. Fairness varies dramatically with threshold choice, suggesting the model's confidence distributions are fundamentally different across groups. This indicates that apparent fairness at certain thresholds may be coincidental rather than reflecting truly fair learned representations."
         elif max_fsi > 0.2:
@@ -340,7 +374,7 @@ class EnhancedFairnessAuditor:
         else:
             return "Low threshold sensitivity. Fairness remains stable across thresholds, indicating more consistent confidence patterns across groups."
 
-    def generate_comprehensive_summary(self):
+    def generate_comprehensive_summary(self, fairness_score):
         """Generate a truly comprehensive fairness overview examining all dimensions"""
 
         # Get all the metrics we need
@@ -349,32 +383,76 @@ class EnhancedFairnessAuditor:
         fairness_metrics = self.compute_fairness_metrics()
         ks_results = self.score_distribution_disparity()
         threshold_analysis = self.comprehensive_threshold_analysis()
+        reference_group = fairness_metrics["reference_group"]
 
         summary_parts = []
 
-        # 1. OUTCOME FAIRNESS - Look at actual fairness metric disparities
-        max_disparities = fairness_metrics['summary']['max_disparity']
-        spd = max_disparities.get('SPD (Statistical Parity Difference)', 0)
-        eod = max_disparities.get('EOD (Equal Opportunity Difference)', 0)
-        di = max_disparities.get('DI (Disparate Impact)', 1.0)
-        aaod = max_disparities.get('AAOD (Average Absolute Odds Difference)', 0)
+        def group_extremes(metric_name, higher_is_worse=False):
+            metric_series = df[metric_name].astype(float)
+            max_group = str(metric_series.idxmax())
+            min_group = str(metric_series.idxmin())
+            return max_group, min_group, float(metric_series.max() - metric_series.min())
 
-        # Outcome fairness assessment
-        if spd > 0.15 or eod > 0.15:
-            summary_parts.append(
-                f"Large outcome disparities detected: groups differ by up to {max(spd, eod):.3f} in positive prediction rates (SPD: {spd:.3f}) and detection rates (EOD: {eod:.3f}).")
-        elif spd > 0.08 or eod > 0.08:
-            summary_parts.append(
-                f"Moderate outcome disparities present: statistical parity difference of {spd:.3f} and equal opportunity difference of {eod:.3f}.")
-        else:
-            summary_parts.append(
-                f"Outcome fairness is relatively good with low disparities (SPD: {spd:.3f}, EOD: {eod:.3f}).")
+        def worst_pairwise(metric_name):
+            best_key = None
+            best_value = -1.0
+            for pair_name, metric_dict in fairness_metrics["pairwise_comparisons"].items():
+                value = abs(metric_dict.get(metric_name, np.nan))
+                if not np.isnan(value) and value > best_value:
+                    best_value = value
+                    best_key = pair_name
+            return best_key, float(best_value if best_value >= 0 else np.nan)
 
-        if di < 0.8:
-            summary_parts.append(
-                f"Disparate impact ratio of {di:.3f} falls below the legal 80% threshold, indicating potential discrimination.")
+        tpr_high, tpr_low, tpr_gap = group_extremes('recall_tpr')
+        fpr_high, fpr_low, fpr_gap = group_extremes('fpr')
+        acc_high, acc_low, acc_gap = group_extremes('accuracy')
+        err_high, err_low, err_gap = group_extremes('error_rate')
+        brier_high, brier_low, brier_gap = group_extremes('brier')
+        asym_high, asym_low, asym_gap = group_extremes('error_asymmetry')
 
-        # 2. PROBABILITY DISTRIBUTION FAIRNESS
+        worst_eod_pair, worst_eod = worst_pairwise('EOD (Equal Opportunity Difference)')
+        worst_err_pair, worst_err = worst_pairwise('Error Rate Difference')
+        worst_asym_pair, worst_asym = worst_pairwise('Error Asymmetry Difference')
+        worst_aaod_pair, worst_aaod = worst_pairwise('AAOD (Average Absolute Odds Difference)')
+
+        summary_parts.append(
+            f"Fairness score is {fairness_score:.4f} where lower is better and 0 is ideal."
+        )
+
+        summary_parts.append(
+            f"The strongest group-level disparities are in false positives ({fpr_gap:.3f}, highest in {fpr_high}, lowest in {fpr_low}), "
+            f"accuracy ({acc_gap:.3f}, highest in {acc_high}, lowest in {acc_low}), "
+            f"and total error rate ({err_gap:.3f}, highest in {err_high}, lowest in {err_low})."
+        )
+
+        if tpr_gap >= 0.08:
+            summary_parts.append(
+                f"Recall disparity is also present: TPR gap is {tpr_gap:.3f}, with {tpr_high} showing the highest detection rate and {tpr_low} the lowest."
+            )
+
+        if brier_gap >= 0.03:
+            summary_parts.append(
+                f"Calibration differs by group as well: Brier gap is {brier_gap:.3f}, worst in {brier_high} and best in {brier_low}."
+            )
+
+        if asym_gap >= 0.05:
+            summary_parts.append(
+                f"Error types are not distributed evenly: error asymmetry gap is {asym_gap:.3f}, meaning some groups are more miss-heavy while others are more false-alarm-heavy."
+            )
+
+        pairwise_parts = []
+        if not np.isnan(worst_eod):
+            pairwise_parts.append(f"largest recall-side pairwise disparity is {worst_eod:.3f} in {worst_eod_pair}")
+        if not np.isnan(worst_err):
+            pairwise_parts.append(f"largest total-error pairwise disparity is {worst_err:.3f} in {worst_err_pair}")
+        if not np.isnan(worst_asym):
+            pairwise_parts.append(f"largest error-pattern disparity is {worst_asym:.3f} in {worst_asym_pair}")
+        if not np.isnan(worst_aaod):
+            pairwise_parts.append(f"largest combined odds disparity is {worst_aaod:.3f} in {worst_aaod_pair}")
+        if pairwise_parts:
+            summary_parts.append("At the pairwise level, " + "; ".join(pairwise_parts) + ".")
+
+        # PROBABILITY DISTRIBUTION FAIRNESS
         ks_summary = ks_results['conditional_ks']['summary']
         max_ks_pos = ks_summary['max_ks_positive_class']
         max_ks_neg = ks_summary['max_ks_negative_class']
@@ -386,18 +464,7 @@ class EnhancedFairnessAuditor:
             summary_parts.append(
                 f"Moderate confidence distribution differences observed (KS: {max_ks_pos:.3f} positive, {max_ks_neg:.3f} negative), suggesting some systematic patterns in how the model assigns probabilities to different groups.")
 
-        # 3. ERROR RATE DISPARITIES
-        tpr_gap = gaps['TPR Gap (Equal Opportunity)']
-        fpr_gap = gaps['FPR Gap']
-
-        if tpr_gap > 0.15 or fpr_gap > 0.15:
-            summary_parts.append(
-                f"Substantial error rate disparities exist: TPR gap of {tpr_gap:.3f} and FPR gap of {fpr_gap:.3f} mean different groups experience very different accuracy profiles.")
-        elif tpr_gap > 0.08 or fpr_gap > 0.08:
-            summary_parts.append(
-                f"Noticeable differences in error rates across groups (TPR gap: {tpr_gap:.3f}, FPR gap: {fpr_gap:.3f}).")
-
-        # 4. THRESHOLD CHARACTERISTICS
+        # THRESHOLD CHARACTERISTICS
         fsi = threshold_analysis['fairness_stability_index']
         avg_fairness = threshold_analysis['threshold_averaged_fairness']
         fsi_tpr = fsi['fsi_tpr']
@@ -416,14 +483,13 @@ class EnhancedFairnessAuditor:
         # Combine into cohesive explanation
         explanation = " ".join(summary_parts)
 
-        # Overall assessment
-        worst_case = norms["Worst-case disparity (L∞)"]
-        if worst_case > 0.2 or di < 0.8:
-            assessment = "Significant fairness issues across multiple dimensions"
-        elif worst_case > 0.1 or max_ks_pos > 0.15:
-            assessment = "Moderate fairness concerns in several areas"
+        # Overall assessment based on fairness score (lower is better)
+        if fairness_score > 0.25:
+            assessment = "High fairness risk with clear group disparities"
+        elif fairness_score > 0.15:
+            assessment = "Moderate fairness risk with several meaningful gaps"
         else:
-            assessment = "Relatively fair with minor disparities"
+            assessment = "Lower fairness risk with smaller remaining disparities"
 
         return {
             "assessment": assessment,
@@ -434,11 +500,55 @@ class EnhancedFairnessAuditor:
         visualizations = {}
         df = self.audit_table()
 
-        # ── 4 INDIVIDUAL performance bar charts ──
-        metrics = ['accuracy', 'recall_tpr', 'fpr', 'fnr']
+        reference_label = None
+        for group in df.index:
+            if str(group) == str(reference_group):
+                reference_label = group
+                break
+        if reference_label is None:
+            reference_label = df.index[0]
+
+        def metric_gap_summary(metric):
+            values = df[metric].astype(float)
+            if metric in {"accuracy", "recall_tpr", "auc"}:
+                anchor_value = float(values.max())
+            else:
+                anchor_value = float(values.min())
+
+            non_anchor_values = values[~np.isclose(values, anchor_value)]
+
+            return {
+                "max_gap": float(values.max() - values.min()),
+                "mean_gap": float(np.mean(np.abs(non_anchor_values - anchor_value))) if len(non_anchor_values) > 0 else 0.0,
+            }
+
+        performance_gap_badges = {
+            'accuracy': metric_gap_summary("accuracy"),
+            'recall_tpr': metric_gap_summary("recall_tpr"),
+            'fpr': metric_gap_summary("fpr"),
+            'fnr': metric_gap_summary("fnr"),
+            'auc': metric_gap_summary("auc"),
+            'brier': metric_gap_summary("brier"),
+        }
+
+        def add_gap_badge(ax, max_value, mean_value):
+            ax.text(
+                0.98,
+                0.96,
+                f"Max gap: {max_value:.4f}\nMean gap: {mean_value:.4f}",
+                transform=ax.transAxes,
+                ha='right',
+                va='top',
+                fontsize=9.5,
+                fontweight='bold',
+                bbox=dict(boxstyle='round,pad=0.35', facecolor='white', edgecolor='#1f2937', alpha=0.92),
+            )
+
+        # ── 5 INDIVIDUAL performance bar charts ──
+        metrics = ['accuracy', 'recall_tpr', 'fpr', 'fnr', 'auc']
         titles = ['Accuracy by Group', 'True Positive Rate (Sensitivity)',
-                  'False Positive Rate', 'False Negative Rate']
-        ideal_values = [1.0, 1.0, 0.0, 0.0]
+                  'False Positive Rate', 'False Negative Rate', 'AUROC by Group']
+        ideal_values = [1.0, 1.0, 0.0, 0.0, 1.0]
 
         for idx, (metric, title, ideal) in enumerate(zip(metrics, titles, ideal_values)):
             fig, ax = plt.subplots(figsize=(10, 5.5))
@@ -470,11 +580,13 @@ class EnhancedFairnessAuditor:
             ax.grid(axis='y', alpha=0.3, linestyle='--')
             ax.legend(loc='best', fontsize=9)
             ax.set_ylim([0, 1.15])
+            gap_summary = performance_gap_badges[metric]
+            add_gap_badge(ax, gap_summary["max_gap"], gap_summary["mean_gap"])
             plt.tight_layout()
             visualizations[f'perf_chart_{idx}'] = self._fig_to_base64(fig)
             plt.close()
 
-        # ── Calibration chart with Brier scores (5th in carousel) ──
+        # ── Calibration chart with Brier scores (6th in carousel) ──
         fig, ax = plt.subplots(figsize=(10, 6))
         groups_list = list(df.index)
         x_pos = np.arange(len(groups_list))
@@ -513,8 +625,10 @@ class EnhancedFairnessAuditor:
         ax.legend(fontsize=10, loc='upper left')
         ax.grid(axis='y', alpha=0.3, linestyle='--')
         ax.set_ylim([0, max(max(predicted), max(actual)) * 1.3])
+        gap_summary = performance_gap_badges['brier']
+        add_gap_badge(ax, gap_summary["max_gap"], gap_summary["mean_gap"])
         plt.tight_layout()
-        visualizations['perf_chart_4'] = self._fig_to_base64(fig)
+        visualizations['perf_chart_5'] = self._fig_to_base64(fig)
         plt.close()
 
         # ── 4 INDIVIDUAL threshold sensitivity charts ──
@@ -523,7 +637,6 @@ class EnhancedFairnessAuditor:
             metrics_to_plot = [
                 ('TPR_gap', 'TPR Gap (Equal Opportunity)', '#e74c3c'),
                 ('FPR_gap', 'FPR Gap (Equal Odds Component)', '#3498db'),
-                ('Positive_rate_gap', 'Positive Rate Gap (Demographic Parity)', '#f39c12'),
                 ('Accuracy_gap', 'Accuracy Gap', '#9b59b6')
             ]
 
@@ -668,19 +781,12 @@ class EnhancedFairnessAuditor:
                 }
             },
             "Fairness Metrics": {
-                "SPD (Statistical Parity Difference)": {
-                    "formula": "P(Ŷ=1|Group A) - P(Ŷ=1|Group B)",
-                    "layman": "Do both groups get flagged as positive at the same rate?",
-                    "ideal": "0.0 - equal positive rates",
-                    "fairness_meaning": "Groups receive positive outcomes at similar rates",
-                    "example": "SPD = 0.15 means Group A gets positive predictions 15% more often than Group B"
-                },
-                "DI (Disparate Impact)": {
-                    "formula": "P(Ŷ=1|Group A) ÷ P(Ŷ=1|Group B)",
-                    "layman": "What's the ratio of positive prediction rates between groups?",
-                    "ideal": "1.0 - equal rates",
-                    "fairness_meaning": "Legal threshold: DI < 0.8 is considered discriminatory (80% rule)",
-                    "example": "DI = 0.75 means Group A gets 25% fewer positive predictions - potential discrimination"
+                "Fairness Score": {
+                    "formula": "Mean of normalized unfairness components, clipped to [0,1]",
+                    "layman": "One combined fairness score where 0 is best and larger values mean more overall unfairness.",
+                    "ideal": "0.0 - minimal unfairness across the included metrics",
+                    "fairness_meaning": "Summarizes multiple fairness gaps into one bounded score for quick comparison.",
+                    "example": "Fairness Score = 0.18 means the model has moderate overall unfairness across the included disparity metrics."
                 },
                 "EOD (Equal Opportunity Difference)": {
                     "formula": "TPR(Group A) - TPR(Group B)",
@@ -689,24 +795,25 @@ class EnhancedFairnessAuditor:
                     "fairness_meaning": "Everyone who deserves a benefit gets it equally",
                     "example": "EOD = 0.10 means Group A patients get detected 10% more often than Group B"
                 },
-                "EOO (Equalized Odds)": {
-                    "formula": "Both TPR and FPR equal across groups",
-                    "layman": "Do both groups experience correct detections AND false alarms at the same rates?",
-                    "ideal": "0.0 difference in both",
-                    "fairness_meaning": "Groups experience both benefits and harms equally",
-                    "example": "EOO satisfied means detection and false-alarm rates match across groups"
+                "Error Rate Difference": {
+                    "formula": "ErrorRate(Group A) - ErrorRate(Group B)",
+                    "layman": "Do some groups receive more wrong predictions overall than the reference group?",
+                    "ideal": "0.0 - same total error burden",
+                    "fairness_meaning": "Groups should not systematically experience more mistakes overall",
+                    "example": "Error Rate Difference = 0.08 means Group A gets 8 percentage points more total errors than Group B"
+                },
+                "Error Asymmetry Difference": {
+                    "formula": "[(FN - FP)/N]_A - [(FN - FP)/N]_B",
+                    "layman": "Do groups experience different types of mistakes, like more misses versus more false alarms?",
+                    "ideal": "0.0 - similar mix of harms",
+                    "fairness_meaning": "Groups should not face different error profiles even if total error is similar",
+                    "example": "Error Asymmetry Difference = 0.06 means one group experiences a more miss-heavy error pattern than the reference"
                 },
                 "AAOD (Average Absolute Odds Difference)": {
                     "formula": "(|FPR_A - FPR_B| + |TPR_A - TPR_B|) ÷ 2",
                     "layman": "Average difference in error rates between groups",
                     "ideal": "0.0 - same error profile",
                     "example": "AAOD = 0.12 means groups differ by average of 12% across error types"
-                },
-                "BR (Balance Ratio)": {
-                    "formula": "Sample size of Group A ÷ Sample size of Group B",
-                    "layman": "How balanced is the dataset between groups?",
-                    "ideal": "1.0 - equal representation",
-                    "example": "BR = 0.3 means Group A has only 30% as many samples as Group B"
                 }
             },
             "Probability Distribution Metrics": {
@@ -754,27 +861,30 @@ class EnhancedFairnessAuditor:
 
     def generate_json_report(self):
         df = self.audit_table()
+        overall = self.overall_metrics()
         reference_group = self.identify_reference_group()
         gaps, norms = self.disparity_metrics()
         fairness_metrics = self.compute_fairness_metrics()
         ks = self.score_distribution_disparity()
         threshold_analysis = self.comprehensive_threshold_analysis()
+        fairness_score = self.compute_fairness_score(gaps, norms, fairness_metrics, ks, threshold_analysis)
         visualizations = self.generate_visualizations(reference_group, threshold_analysis)
 
-        worst_case_disparity = norms["Worst-case disparity (L∞)"]
-        if worst_case_disparity > 0.2:
+        if fairness_score > 0.25:
             risk_level, risk_color = "HIGH", "danger"
-        elif worst_case_disparity > 0.1:
+        elif fairness_score > 0.15:
             risk_level, risk_color = "MODERATE", "warning"
         else:
             risk_level, risk_color = "LOW", "success"
 
         # Generate comprehensive summary
-        comprehensive_summary = self.generate_comprehensive_summary()
+        comprehensive_summary = self.generate_comprehensive_summary(fairness_score)
 
         return {
             "group_metrics": df.round(4).to_dict(),
+            "overall_metrics": pd.Series(overall).round(4).to_dict(),
             "reference_group": reference_group,
+            "fairness_score": float(fairness_score),
             "disparity_gaps": {k: float(v) for k, v in gaps.items()},
             "disparity_norms": {k: float(v) for k, v in norms.items()},
             "fairness_metrics": fairness_metrics,
@@ -783,7 +893,7 @@ class EnhancedFairnessAuditor:
             "comprehensive_summary": comprehensive_summary,
             "visualizations": visualizations,
             "metric_glossary": self._get_metric_glossary(),
-            "risk_assessment": {"level": risk_level, "color": risk_color, "score": float(worst_case_disparity)}
+            "risk_assessment": {"level": risk_level, "color": risk_color, "score": float(fairness_score)}
         }
 
 
