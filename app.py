@@ -17,6 +17,123 @@ app = Flask(__name__)
 CORS(app)
 
 
+if hasattr(np, "trapezoid"):
+    TRAPEZOID = np.trapezoid
+else:
+    TRAPEZOID = np.trapz
+
+
+GENERAL_CATEGORY = "General Metrics"
+FAIRNESS_CATEGORY = "Fairness Metrics"
+
+COMPARISON_METRIC_DEFINITIONS = {
+    "overall_accuracy": ("Overall Accuracy", GENERAL_CATEGORY, "higher", "Proportion of correct predictions across all samples"),
+    "overall_precision": ("Overall Precision", GENERAL_CATEGORY, "higher", "Among positive predictions, proportion that are correct"),
+    "overall_tpr": ("Overall TPR (Sensitivity)", GENERAL_CATEGORY, "higher", "Among actual positives, proportion correctly identified (Sensitivity/Recall)"),
+    "overall_fpr": ("Overall FPR", GENERAL_CATEGORY, "lower", "Among actual negatives, proportion incorrectly flagged as positive"),
+    "overall_fnr": ("Overall FNR", GENERAL_CATEGORY, "lower", "Among actual positives, proportion incorrectly predicted negative"),
+    "overall_tnr": ("Overall TNR (Specificity)", GENERAL_CATEGORY, "higher", "Among actual negatives, proportion correctly identified as negative"),
+    "overall_auc": ("Overall AUROC", GENERAL_CATEGORY, "higher", "Area Under ROC Curve - overall discrimination ability"),
+    "overall_brier": ("Overall Brier Score", GENERAL_CATEGORY, "lower", "Mean squared difference between predicted probabilities and outcomes (lower = better calibration)"),
+    "overall_error_rate": ("Overall Error Rate", GENERAL_CATEGORY, "lower", "Overall proportion of incorrect predictions"),
+    "fairness_score": ("Fairness Score", FAIRNESS_CATEGORY, "lower", "Normalized fairness score in [0,1], where 0 is best and larger values indicate more unfairness across bounded comparison metrics"),
+    "tpr_gap": ("TPR Gap (Equal Opportunity)", FAIRNESS_CATEGORY, "lower", "Maximum difference in detection rates between groups"),
+    "fpr_gap": ("FPR Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in false alarm rates between groups"),
+    "fnr_gap": ("FNR Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in miss rates between groups"),
+    "accuracy_gap": ("Accuracy Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in accuracy between groups"),
+    "calibration_gap_brier": ("Calibration Gap (Brier)", FAIRNESS_CATEGORY, "lower", "Maximum difference in Brier score between groups"),
+    "precision_gap": ("Precision Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in precision between groups"),
+    "tnr_gap": ("TNR Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in specificity between groups"),
+    "auc_gap": ("AUROC Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in AUROC between groups"),
+    "error_rate_gap": ("Error Rate Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in total error rate between groups"),
+    "error_asymmetry_gap": ("Error Asymmetry Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in false-negative vs false-positive imbalance between groups"),
+    "worst_case_disparity_linf": ("Worst-case disparity (L∞)", FAIRNESS_CATEGORY, "lower", "Largest disparity among the core group gaps"),
+    "overall_disparity_l2": ("Overall disparity (L2)", FAIRNESS_CATEGORY, "lower", "Combined magnitude of the core disparity gaps"),
+    "max_eod": ("Max EOD (Equal Opportunity Difference)", FAIRNESS_CATEGORY, "lower", "Largest equal opportunity difference versus the reference group"),
+    "max_error_rate_diff": ("Max Error Rate Difference", FAIRNESS_CATEGORY, "lower", "Largest total error-rate difference versus the reference group"),
+    "max_error_asymmetry_diff": ("Max Error Asymmetry Difference", FAIRNESS_CATEGORY, "lower", "Largest miss-vs-false-alarm imbalance difference versus the reference group"),
+    "max_aaod": ("Max AAOD (Average Absolute Odds Difference)", FAIRNESS_CATEGORY, "lower", "Largest average absolute odds difference versus the reference group"),
+    "max_aeord": ("Max AEORD (Average Equalized Odds Ratio Difference)", FAIRNESS_CATEGORY, "lower", "Largest average equalized odds ratio difference versus the reference group"),
+    "max_ks_positive": ("Max KS Statistic (Positive Class)", FAIRNESS_CATEGORY, "lower", "Largest KS statistic among true-positive score distributions"),
+    "max_ks_negative": ("Max KS Statistic (Negative Class)", FAIRNESS_CATEGORY, "lower", "Largest KS statistic among true-negative score distributions"),
+    "avg_tpr_gap": ("Threshold-Averaged TPR Gap", FAIRNESS_CATEGORY, "lower", "Average TPR gap across the threshold sweep"),
+    "avg_fpr_gap": ("Threshold-Averaged FPR Gap", FAIRNESS_CATEGORY, "lower", "Average FPR gap across the threshold sweep"),
+    "fsi_tpr": ("Fairness Stability Index (TPR)", FAIRNESS_CATEGORY, "lower", "Maximum slope of the TPR fairness curve"),
+    "fsi_fpr": ("Fairness Stability Index (FPR)", FAIRNESS_CATEGORY, "lower", "Maximum slope of the FPR fairness curve"),
+}
+
+COMPARISON_METRIC_ORDER = {metric_id: index for index, metric_id in enumerate(COMPARISON_METRIC_DEFINITIONS.keys())}
+COMPARISON_METRIC_ORDER["fairness_score"] = -1
+
+COMPARISON_FAIRNESS_SCORE_NORMALIZERS = {
+    "tpr_gap": 1.0,
+    "fpr_gap": 1.0,
+    "fnr_gap": 1.0,
+    "accuracy_gap": 1.0,
+    "calibration_gap_brier": 1.0,
+    "precision_gap": 1.0,
+    "tnr_gap": 1.0,
+    "auc_gap": 1.0,
+    "error_rate_gap": 1.0,
+    "error_asymmetry_gap": 2.0,
+    "worst_case_disparity_linf": 1.0,
+    "overall_disparity_l2": 2.0,
+    "max_eod": 1.0,
+    "max_error_rate_diff": 1.0,
+    "max_error_asymmetry_diff": 2.0,
+    "max_aaod": 1.0,
+    "max_ks_positive": 1.0,
+    "max_ks_negative": 1.0,
+    "avg_tpr_gap": 1.0,
+    "avg_fpr_gap": 1.0,
+}
+
+COMPARISON_GENERAL_METRIC_IDS = [
+    "overall_accuracy",
+    "overall_precision",
+    "overall_tpr",
+    "overall_fpr",
+    "overall_fnr",
+    "overall_tnr",
+    "overall_auc",
+    "overall_brier",
+    "overall_error_rate",
+]
+
+COMPARISON_FAIRNESS_CORE_IDS = [
+    "fairness_score",
+    "tpr_gap",
+    "fpr_gap",
+    "fnr_gap",
+    "accuracy_gap",
+    "calibration_gap_brier",
+    "precision_gap",
+    "tnr_gap",
+    "auc_gap",
+    "error_rate_gap",
+    "error_asymmetry_gap",
+    "worst_case_disparity_linf",
+    "overall_disparity_l2",
+]
+
+COMPARISON_FAIRNESS_PAIRWISE_IDS = [
+    "max_eod",
+    "max_error_rate_diff",
+    "max_error_asymmetry_diff",
+    "max_aaod",
+    "max_aeord",
+    "max_ks_positive",
+    "max_ks_negative",
+]
+
+COMPARISON_FAIRNESS_THRESHOLD_IDS = [
+    "avg_tpr_gap",
+    "avg_fpr_gap",
+    "fsi_tpr",
+    "fsi_fpr",
+]
+
+
 class EnhancedFairnessAuditor:
     """
     Comprehensive fairness auditor with all standard metrics and threshold-aware analysis
@@ -897,6 +1014,700 @@ class EnhancedFairnessAuditor:
         }
 
 
+class DashboardDebiasedComparison:
+    COMPARE_ROW_TYPE = "metric"
+    GENERAL_CHART_METRIC_IDS = [
+        "overall_accuracy",
+        "overall_precision",
+        "overall_tpr",
+        "overall_fpr",
+        "overall_auc",
+        "overall_brier",
+    ]
+    FAIRNESS_CHART_METRIC_IDS = [
+        "fairness_score",
+        "tpr_gap",
+        "fpr_gap",
+        "accuracy_gap",
+        "error_rate_gap",
+        "max_eod",
+        "max_aaod",
+    ]
+    SNAPSHOT_METRIC_IDS = [
+        "fairness_score",
+        "overall_accuracy",
+        "overall_auc",
+        "accuracy_gap",
+        "tpr_gap",
+        "fpr_gap",
+        "error_rate_gap",
+    ]
+    NARRATIVE_CONCENTRATION_IDS = [
+        "tpr_gap",
+        "fpr_gap",
+        "accuracy_gap",
+        "calibration_gap_brier",
+        "error_rate_gap",
+        "error_asymmetry_gap",
+        "max_eod",
+        "max_error_rate_diff",
+        "max_error_asymmetry_diff",
+        "max_aaod",
+        "max_ks_positive",
+        "max_ks_negative",
+        "avg_tpr_gap",
+        "avg_fpr_gap",
+    ]
+
+    def __init__(self, baseline_df, debiased_df, protected_col="race"):
+        self.baseline_df = baseline_df.copy()
+        self.debiased_df = debiased_df.copy()
+        self.requested_protected_col = protected_col
+        self.protected_col = self._resolve_protected_column(protected_col)
+        self.baseline_df[self.protected_col] = self._normalize_protected_values(self.baseline_df[self.protected_col])
+        self.debiased_df[self.protected_col] = self._normalize_protected_values(self.debiased_df[self.protected_col])
+
+    def _resolve_protected_column(self, protected_col):
+        if protected_col in self.baseline_df.columns and protected_col in self.debiased_df.columns:
+            return protected_col
+
+        candidates = [protected_col, "skin_type", "skin_tone", "Skin Color", "skin_tone_code", "race", "gender"]
+        for candidate in candidates:
+            if candidate in self.baseline_df.columns and candidate in self.debiased_df.columns:
+                return candidate
+
+        raise KeyError(
+            "Could not find a shared protected column. "
+            f"Baseline columns: {list(self.baseline_df.columns)} | "
+            f"Debiased columns: {list(self.debiased_df.columns)}"
+        )
+
+    def _normalize_protected_values(self, series):
+        normalized = series.astype(str).str.strip()
+        normalized = normalized.str.replace(r"^\s*FST\s*", "", regex=True)
+        return normalized
+
+    def validate_alignment(self):
+        validation = {
+            "protected_attribute": self.protected_col,
+            "baseline_rows": int(len(self.baseline_df)),
+            "debiased_rows": int(len(self.debiased_df)),
+            "row_count_match": False,
+            "y_true_match": False,
+            "protected_values_match": False,
+            "status": "failed",
+        }
+
+        if len(self.baseline_df) != len(self.debiased_df):
+            raise ValueError(
+                f"Row count mismatch: baseline has {len(self.baseline_df)} rows and debiased has {len(self.debiased_df)} rows."
+            )
+        validation["row_count_match"] = True
+
+        baseline_y_true = self.baseline_df["y_true"].to_numpy()
+        debiased_y_true = self.debiased_df["y_true"].to_numpy()
+        if not np.array_equal(baseline_y_true, debiased_y_true):
+            mismatch_index = int(np.where(baseline_y_true != debiased_y_true)[0][0])
+            raise ValueError(
+                "The uploaded files do not have identical rowwise y_true values. "
+                f"First mismatch at row {mismatch_index + 1}."
+            )
+        validation["y_true_match"] = True
+
+        baseline_protected = self.baseline_df[self.protected_col].to_numpy()
+        debiased_protected = self.debiased_df[self.protected_col].to_numpy()
+        if not np.array_equal(baseline_protected, debiased_protected):
+            mismatch_index = int(np.where(baseline_protected != debiased_protected)[0][0])
+            raise ValueError(
+                "The uploaded files do not have identical protected-attribute values after normalization. "
+                f"First mismatch at row {mismatch_index + 1}."
+            )
+        validation["protected_values_match"] = True
+        validation["status"] = "passed"
+        return validation
+
+    def _compute_group_metrics(self, df, mask):
+        y_t = df.loc[mask, "y_true"].to_numpy()
+        y_p = df.loc[mask, "y_pred"].to_numpy()
+        y_s = df.loc[mask, "y_prob"].to_numpy()
+
+        if len(y_t) == 0:
+            return None
+
+        tp = int(np.sum((y_p == 1) & (y_t == 1)))
+        tn = int(np.sum((y_p == 0) & (y_t == 0)))
+        fp = int(np.sum((y_p == 1) & (y_t == 0)))
+        fn = int(np.sum((y_p == 0) & (y_t == 1)))
+        total = len(y_t)
+
+        return {
+            "n": int(total),
+            "prevalence": float(np.mean(y_t)),
+            "positive_rate": float(np.mean(y_p)),
+            "accuracy": float((tp + tn) / total),
+            "precision": float(tp / (tp + fp)) if (tp + fp) else np.nan,
+            "recall_tpr": float(tp / (tp + fn)) if (tp + fn) else np.nan,
+            "fpr": float(fp / (fp + tn)) if (fp + tn) else np.nan,
+            "fnr": float(fn / (fn + tp)) if (fn + tp) else np.nan,
+            "tnr": float(tn / (tn + fp)) if (tn + fp) else np.nan,
+            "error_rate": float((fp + fn) / total),
+            "auc": float(roc_auc_score(y_t, y_s)) if len(np.unique(y_t)) > 1 else np.nan,
+            "brier": float(brier_score_loss(y_t, y_s)),
+            "mean_score": float(np.mean(y_s)),
+            "error_asymmetry": float((fn - fp) / total),
+            "tp": tp,
+            "tn": tn,
+            "fp": fp,
+            "fn": fn,
+        }
+
+    def _audit_table(self, df):
+        rows = {}
+        for group in np.unique(df[self.protected_col]):
+            rows[str(group)] = self._compute_group_metrics(df, df[self.protected_col] == group)
+        return pd.DataFrame(rows).T
+
+    def _identify_reference_group(self, audit_table):
+        return str(audit_table["error_rate"].idxmin())
+
+    def _compute_overall_metrics(self, df):
+        y_t = df["y_true"].to_numpy()
+        y_p = df["y_pred"].to_numpy()
+        y_s = df["y_prob"].to_numpy()
+
+        tp = np.sum((y_p == 1) & (y_t == 1))
+        tn = np.sum((y_p == 0) & (y_t == 0))
+        fp = np.sum((y_p == 1) & (y_t == 0))
+        fn = np.sum((y_p == 0) & (y_t == 1))
+        total = len(y_t)
+
+        return {
+            "overall_accuracy": float((tp + tn) / total),
+            "overall_precision": float(tp / (tp + fp)) if (tp + fp) else np.nan,
+            "overall_tpr": float(tp / (tp + fn)) if (tp + fn) else np.nan,
+            "overall_fpr": float(fp / (fp + tn)) if (fp + tn) else np.nan,
+            "overall_fnr": float(fn / (fn + tp)) if (fn + tp) else np.nan,
+            "overall_tnr": float(tn / (tn + fp)) if (tn + fp) else np.nan,
+            "overall_auc": float(roc_auc_score(y_t, y_s)) if len(np.unique(y_t)) > 1 else np.nan,
+            "overall_brier": float(brier_score_loss(y_t, y_s)),
+            "overall_error_rate": float((fp + fn) / total),
+        }
+
+    def _compute_disparity_metrics(self, audit_table):
+        gaps = {
+            "tpr_gap": float(audit_table["recall_tpr"].max() - audit_table["recall_tpr"].min()),
+            "fpr_gap": float(audit_table["fpr"].max() - audit_table["fpr"].min()),
+            "accuracy_gap": float(audit_table["accuracy"].max() - audit_table["accuracy"].min()),
+            "calibration_gap_brier": float(audit_table["brier"].max() - audit_table["brier"].min()),
+            "precision_gap": float(audit_table["precision"].max() - audit_table["precision"].min()),
+            "fnr_gap": float(audit_table["fnr"].max() - audit_table["fnr"].min()),
+            "tnr_gap": float(audit_table["tnr"].max() - audit_table["tnr"].min()),
+            "auc_gap": float(audit_table["auc"].max() - audit_table["auc"].min()),
+            "error_rate_gap": float(audit_table["error_rate"].max() - audit_table["error_rate"].min()),
+            "error_asymmetry_gap": float(audit_table["error_asymmetry"].max() - audit_table["error_asymmetry"].min()),
+        }
+
+        gap_array = np.array(
+            [
+                gaps["tpr_gap"],
+                gaps["fpr_gap"],
+                gaps["accuracy_gap"],
+                gaps["calibration_gap_brier"],
+            ],
+            dtype=float,
+        )
+        norms = {
+            "worst_case_disparity_linf": float(np.nanmax(gap_array)),
+            "overall_disparity_l2": float(np.sqrt(np.nansum(gap_array ** 2))),
+        }
+        return gaps, norms
+
+    def _compute_fairness_metrics(self, audit_table, reference_group):
+        pairwise = {}
+        absolute_tracker = {}
+
+        for group in audit_table.index:
+            group_str = str(group)
+            if group_str == reference_group:
+                continue
+
+            ref_tpr = audit_table.loc[reference_group, "recall_tpr"]
+            group_tpr = audit_table.loc[group, "recall_tpr"]
+            ref_fpr = audit_table.loc[reference_group, "fpr"]
+            group_fpr = audit_table.loc[group, "fpr"]
+            ref_error_rate = audit_table.loc[reference_group, "error_rate"]
+            group_error_rate = audit_table.loc[group, "error_rate"]
+            ref_error_asymmetry = audit_table.loc[reference_group, "error_asymmetry"]
+            group_error_asymmetry = audit_table.loc[group, "error_asymmetry"]
+
+            eod = group_tpr - ref_tpr
+            aaod = (abs(group_fpr - ref_fpr) + abs(group_tpr - ref_tpr)) / 2
+            aeord = (
+                (group_fpr / ref_fpr if ref_fpr > 0 else 1.0) +
+                (group_tpr / ref_tpr if ref_tpr > 0 else 1.0)
+            ) / 2 - 1
+            error_rate_diff = group_error_rate - ref_error_rate
+            error_asymmetry_diff = group_error_asymmetry - ref_error_asymmetry
+
+            values = {
+                "EOD (Equal Opportunity Difference)": float(eod),
+                "Error Rate Difference": float(error_rate_diff),
+                "Error Asymmetry Difference": float(error_asymmetry_diff),
+                "AAOD (Average Absolute Odds Difference)": float(aaod),
+                "AEORD (Average Equalized Odds Ratio Difference)": float(aeord),
+            }
+            pairwise[f"{group_str}_vs_{reference_group}"] = values
+
+            for metric_name, metric_value in values.items():
+                absolute_tracker.setdefault(metric_name, [])
+                if not np.isnan(metric_value):
+                    absolute_tracker[metric_name].append(abs(metric_value))
+
+        summary = {
+            "max_disparity": {
+                metric_name: float(np.max(values)) if values else np.nan
+                for metric_name, values in absolute_tracker.items()
+            },
+        }
+        flattened = {
+            "max_eod": summary["max_disparity"].get("EOD (Equal Opportunity Difference)", np.nan),
+            "max_error_rate_diff": summary["max_disparity"].get("Error Rate Difference", np.nan),
+            "max_error_asymmetry_diff": summary["max_disparity"].get("Error Asymmetry Difference", np.nan),
+            "max_aaod": summary["max_disparity"].get("AAOD (Average Absolute Odds Difference)", np.nan),
+            "max_aeord": summary["max_disparity"].get("AEORD (Average Equalized Odds Ratio Difference)", np.nan),
+        }
+        return pairwise, flattened
+
+    def _compute_conditional_ks(self, df, reference_group):
+        ks_positive = []
+        ks_negative = []
+
+        for group in np.unique(df[self.protected_col]):
+            group_str = str(group)
+            if group_str == reference_group:
+                continue
+
+            s_ref_pos = df.loc[
+                (df[self.protected_col] == reference_group) & (df["y_true"] == 1) & (df["y_prob"] >= 0.5),
+                "y_prob",
+            ].to_numpy()
+            s_group_pos = df.loc[
+                (df[self.protected_col] == group) & (df["y_true"] == 1) & (df["y_prob"] >= 0.5),
+                "y_prob",
+            ].to_numpy()
+
+            s_ref_neg = df.loc[
+                (df[self.protected_col] == reference_group) & (df["y_true"] == 0) & (df["y_prob"] < 0.5),
+                "y_prob",
+            ].to_numpy()
+            s_group_neg = df.loc[
+                (df[self.protected_col] == group) & (df["y_true"] == 0) & (df["y_prob"] < 0.5),
+                "y_prob",
+            ].to_numpy()
+
+            if len(s_ref_pos) > 0 and len(s_group_pos) > 0:
+                ks_pos, _ = ks_2samp(s_ref_pos, s_group_pos)
+                ks_positive.append(ks_pos)
+            if len(s_ref_neg) > 0 and len(s_group_neg) > 0:
+                ks_neg, _ = ks_2samp(s_ref_neg, s_group_neg)
+                ks_negative.append(ks_neg)
+
+        return {
+            "max_ks_positive": float(np.max(ks_positive)) if ks_positive else np.nan,
+            "max_ks_negative": float(np.max(ks_negative)) if ks_negative else np.nan,
+        }
+
+    def _compute_threshold_metrics(self, df, thresholds=np.linspace(0.1, 0.9, 17)):
+        working = df.copy()
+        sweep_rows = []
+
+        for threshold in thresholds:
+            working["y_pred"] = (working["y_prob"] >= threshold).astype(int)
+            audit_table = self._audit_table(working)
+            gaps, _ = self._compute_disparity_metrics(audit_table)
+            sweep_rows.append(
+                {
+                    "threshold": float(threshold),
+                    "TPR_gap": float(gaps["tpr_gap"]),
+                    "FPR_gap": float(gaps["fpr_gap"]),
+                    "Accuracy_gap": float(gaps["accuracy_gap"]),
+                }
+            )
+
+        sweep_df = pd.DataFrame(sweep_rows)
+        threshold_range = thresholds[-1] - thresholds[0]
+        avg_tpr_gap = float(TRAPEZOID(sweep_df["TPR_gap"], sweep_df["threshold"]) / threshold_range)
+        avg_fpr_gap = float(TRAPEZOID(sweep_df["FPR_gap"], sweep_df["threshold"]) / threshold_range)
+        tpr_slopes = np.abs(np.diff(sweep_df["TPR_gap"]) / np.diff(sweep_df["threshold"]))
+        fpr_slopes = np.abs(np.diff(sweep_df["FPR_gap"]) / np.diff(sweep_df["threshold"]))
+
+        return {
+            "avg_tpr_gap": avg_tpr_gap,
+            "avg_fpr_gap": avg_fpr_gap,
+            "fsi_tpr": float(np.max(tpr_slopes)) if len(tpr_slopes) > 0 else np.nan,
+            "fsi_fpr": float(np.max(fpr_slopes)) if len(fpr_slopes) > 0 else np.nan,
+        }
+
+    def _compute_fairness_score(self, metric_bundle):
+        normalized_components = []
+
+        for metric_id, normalizer in COMPARISON_FAIRNESS_SCORE_NORMALIZERS.items():
+            value = metric_bundle.get(metric_id, np.nan)
+            if np.isnan(value):
+                continue
+            normalized_components.append(float(np.clip(value / normalizer, 0.0, 1.0)))
+
+        if not normalized_components:
+            return np.nan
+
+        return float(np.clip(np.mean(normalized_components), 0.0, 1.0))
+
+    def _evaluate_model(self, df):
+        audit_table = self._audit_table(df)
+        reference_group = self._identify_reference_group(audit_table)
+        overall = self._compute_overall_metrics(df)
+        gaps, norms = self._compute_disparity_metrics(audit_table)
+        pairwise, fairness_summary = self._compute_fairness_metrics(audit_table, reference_group)
+        ks_stats = self._compute_conditional_ks(df, reference_group)
+        threshold_metrics = self._compute_threshold_metrics(df)
+        metric_bundle = {
+            **overall,
+            **gaps,
+            **norms,
+            **fairness_summary,
+            **ks_stats,
+            **threshold_metrics,
+        }
+        metric_bundle["fairness_score"] = self._compute_fairness_score(metric_bundle)
+        return {
+            "metric_bundle": metric_bundle,
+            "audit_table": audit_table,
+            "reference_group": reference_group,
+            "pairwise": pairwise,
+        }
+
+    def _format_value(self, value):
+        if value is None or np.isnan(value):
+            return "N/A"
+        return f"{value:.4f}"
+
+    def _format_percent_change(self, metric_id, baseline_val, debiased_val, direction):
+        if np.isnan(baseline_val) or np.isnan(debiased_val):
+            return "N/A"
+
+        if direction == "closer_to_one":
+            baseline_dist = abs(baseline_val - 1.0)
+            debiased_dist = abs(debiased_val - 1.0)
+            if baseline_dist == 0:
+                return "N/A"
+            return f"{((debiased_dist - baseline_dist) / baseline_dist * 100):.2f}%"
+
+        if baseline_val == 0:
+            return "N/A"
+        return f"{((debiased_val - baseline_val) / baseline_val * 100):.2f}%"
+
+    def _determine_change(self, metric_id, baseline_val, debiased_val):
+        if np.isnan(baseline_val) or np.isnan(debiased_val):
+            return "N/A"
+
+        _, _, direction, _ = COMPARISON_METRIC_DEFINITIONS[metric_id]
+        threshold = 0.001
+
+        if direction == "closer_to_one":
+            baseline_distance = abs(baseline_val - 1.0)
+            debiased_distance = abs(debiased_val - 1.0)
+            if abs(debiased_distance - baseline_distance) < threshold:
+                return "⚪ No Change"
+            return "✅ Improved" if debiased_distance < baseline_distance else "❌ Degraded"
+
+        diff = debiased_val - baseline_val
+        if abs(diff) < threshold:
+            return "⚪ No Change"
+
+        if direction == "lower":
+            return "✅ Improved" if diff < 0 else "❌ Degraded"
+        if direction == "higher":
+            return "✅ Improved" if diff > 0 else "❌ Degraded"
+        return "⚪ No Change"
+
+    def _build_metric_rows(self, baseline_metrics, debiased_metrics):
+        rows = []
+        for metric_id, (display_name, category, direction, definition) in COMPARISON_METRIC_DEFINITIONS.items():
+            baseline_val = baseline_metrics.get(metric_id, np.nan)
+            debiased_val = debiased_metrics.get(metric_id, np.nan)
+            change = self._determine_change(metric_id, baseline_val, debiased_val)
+            rows.append(
+                {
+                    "row_type": self.COMPARE_ROW_TYPE,
+                    "metric_id": metric_id,
+                    "category": category,
+                    "metric": display_name,
+                    "baseline_value": None if np.isnan(baseline_val) else float(baseline_val),
+                    "debiased_value": None if np.isnan(debiased_val) else float(debiased_val),
+                    "baseline": self._format_value(baseline_val),
+                    "debiased": self._format_value(debiased_val),
+                    "change": change,
+                    "absolute_difference_value": None if (np.isnan(baseline_val) or np.isnan(debiased_val)) else float(abs(debiased_val - baseline_val)),
+                    "absolute_difference": self._format_value(abs(debiased_val - baseline_val)) if not (np.isnan(baseline_val) or np.isnan(debiased_val)) else "N/A",
+                    "percent_change": self._format_percent_change(metric_id, baseline_val, debiased_val, direction),
+                    "definition": definition,
+                    "direction": direction,
+                }
+            )
+        return rows
+
+    def _count_changes(self, rows):
+        counts = {"improved": 0, "degraded": 0, "no_change": 0}
+        for row in rows:
+            if row["change"] == "✅ Improved":
+                counts["improved"] += 1
+            elif row["change"] == "❌ Degraded":
+                counts["degraded"] += 1
+            elif row["change"] == "⚪ No Change":
+                counts["no_change"] += 1
+        return counts
+
+    def _build_metric_lookup(self, rows):
+        return {row["metric_id"]: row for row in rows}
+
+    def _select_biggest_metric_change(self, rows, desired_change):
+        excluded = {"fairness_score", "fsi_tpr", "fsi_fpr", "max_aeord"}
+        candidates = [row for row in rows if row["change"] == desired_change and row["metric_id"] not in excluded]
+        if not candidates:
+            candidates = [row for row in rows if row["change"] == desired_change]
+        if not candidates:
+            return None
+        return max(candidates, key=lambda row: row["absolute_difference_value"] or -1.0)
+
+    def _build_snapshot(self, label, metric_bundle):
+        snapshot = {"label": label}
+        for metric_id in self.SNAPSHOT_METRIC_IDS:
+            display_name = COMPARISON_METRIC_DEFINITIONS[metric_id][0]
+            value = metric_bundle.get(metric_id, np.nan)
+            snapshot[metric_id] = {
+                "label": display_name,
+                "value": None if np.isnan(value) else float(value),
+                "display": self._format_value(value),
+            }
+        return snapshot
+
+    def _describe_remaining_bias(self, debiased_metrics):
+        ranked = []
+        for metric_id in self.NARRATIVE_CONCENTRATION_IDS:
+            value = debiased_metrics.get(metric_id, np.nan)
+            normalizer = COMPARISON_FAIRNESS_SCORE_NORMALIZERS.get(metric_id, 1.0)
+            if np.isnan(value):
+                continue
+            ranked.append(
+                (
+                    float(np.clip(value / normalizer, 0.0, 10.0)),
+                    COMPARISON_METRIC_DEFINITIONS[metric_id][0],
+                    float(value),
+                )
+            )
+
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        if not ranked:
+            return "No bounded fairness disparities were available for comparison."
+
+        top_items = ranked[:3]
+        return ", ".join([f"{name} ({value:.4f})" for _, name, value in top_items])
+
+    def _determine_utility_verdict(self, row_lookup):
+        utility_ids = ["overall_accuracy", "overall_auc", "overall_brier"]
+        improved = 0
+        degraded = 0
+        for metric_id in utility_ids:
+            change = row_lookup[metric_id]["change"]
+            if change == "✅ Improved":
+                improved += 1
+            elif change == "❌ Degraded":
+                degraded += 1
+
+        if improved >= 2 and degraded == 0:
+            return "Improved"
+        if degraded >= 2 and improved == 0:
+            return "Worsened"
+        return "Mixed"
+
+    def _build_summary(self, general_rows, fairness_rows, baseline_eval, debiased_eval):
+        row_lookup = self._build_metric_lookup(general_rows + fairness_rows)
+        baseline_fairness = row_lookup["fairness_score"]["baseline_value"]
+        debiased_fairness = row_lookup["fairness_score"]["debiased_value"]
+        fairness_delta = None if baseline_fairness is None or debiased_fairness is None else float(debiased_fairness - baseline_fairness)
+
+        if fairness_delta is None or abs(fairness_delta) < 0.001:
+            fairness_winner = "Tie"
+        elif fairness_delta < 0:
+            fairness_winner = "Debiased"
+        else:
+            fairness_winner = "Baseline"
+
+        utility_verdict = self._determine_utility_verdict(row_lookup)
+        general_counts = self._count_changes(general_rows)
+        fairness_counts = self._count_changes(fairness_rows)
+        biggest_improvement = self._select_biggest_metric_change(fairness_rows, "✅ Improved")
+        biggest_regression = self._select_biggest_metric_change(fairness_rows, "❌ Degraded")
+
+        improvement_text = (
+            f"{biggest_improvement['metric']} improved by {biggest_improvement['absolute_difference']}"
+            if biggest_improvement else "No fairness metrics improved."
+        )
+        regression_text = (
+            f"{biggest_regression['metric']} worsened by {biggest_regression['absolute_difference']}"
+            if biggest_regression else "No fairness regressions were detected."
+        )
+
+        if fairness_winner == "Debiased":
+            fairness_verdict = "Debiased model is fairer overall."
+        elif fairness_winner == "Baseline":
+            fairness_verdict = "Baseline model remains fairer overall."
+        else:
+            fairness_verdict = "The two models are tied on fairness score."
+
+        concentrated_bias = self._describe_remaining_bias(debiased_eval["metric_bundle"])
+        narrative = (
+            f"{fairness_verdict} Fairness Score moves from {self._format_value(baseline_fairness)} to "
+            f"{self._format_value(debiased_fairness)}. Biggest fairness improvement: {improvement_text} "
+            f"Biggest fairness regression: {regression_text} Remaining disparities in the debiased model are "
+            f"most concentrated in {concentrated_bias}. Utility verdict based on accuracy, AUROC, and Brier score: "
+            f"{utility_verdict.lower()}."
+        )
+
+        return {
+            "baseline_fairness_score": baseline_fairness,
+            "debiased_fairness_score": debiased_fairness,
+            "fairness_score_delta": fairness_delta,
+            "fairness_winner": fairness_winner,
+            "fairness_verdict": fairness_verdict,
+            "utility_verdict": utility_verdict,
+            "general_counts": general_counts,
+            "fairness_counts": fairness_counts,
+            "biggest_fairness_improvement": biggest_improvement,
+            "biggest_fairness_regression": biggest_regression,
+            "narrative": narrative,
+        }
+
+    def _metric_glossary(self):
+        glossary = {GENERAL_CATEGORY: {}, FAIRNESS_CATEGORY: {}}
+        for metric_id, (display_name, category, direction, definition) in COMPARISON_METRIC_DEFINITIONS.items():
+            if direction == "higher":
+                ideal = "Higher is better"
+            elif direction == "lower":
+                ideal = "Lower is better"
+            else:
+                ideal = "Closer to 1 is better"
+
+            glossary[category][display_name] = {
+                "layman": definition,
+                "ideal": ideal,
+                "formula": metric_id,
+            }
+        return glossary
+
+    def _fig_to_base64(self, fig):
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=100, bbox_inches="tight")
+        buf.seek(0)
+        img_base64 = base64.b64encode(buf.read()).decode("utf-8")
+        buf.close()
+        return img_base64
+
+    def _create_grouped_bar_chart(self, metric_ids, baseline_metrics, debiased_metrics, title):
+        labels = [COMPARISON_METRIC_DEFINITIONS[metric_id][0] for metric_id in metric_ids]
+        baseline_values = [baseline_metrics.get(metric_id, np.nan) for metric_id in metric_ids]
+        debiased_values = [debiased_metrics.get(metric_id, np.nan) for metric_id in metric_ids]
+
+        x = np.arange(len(labels))
+        width = 0.36
+        fig, ax = plt.subplots(figsize=(12, 5.8))
+        ax.bar(x - width / 2, baseline_values, width, label="Baseline", color="#1d4ed8", alpha=0.88)
+        ax.bar(x + width / 2, debiased_values, width, label="Debiased", color="#14b8a6", alpha=0.88)
+        ax.set_title(title, fontsize=14, fontweight="bold", pad=12)
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, rotation=24, ha="right")
+        ax.grid(axis="y", alpha=0.25, linestyle="--")
+        ax.legend(loc="best")
+        plt.tight_layout()
+        chart = self._fig_to_base64(fig)
+        plt.close(fig)
+        return chart
+
+    def generate_report(self):
+        baseline_eval = self._evaluate_model(self.baseline_df)
+        debiased_eval = self._evaluate_model(self.debiased_df)
+
+        baseline_metrics = baseline_eval["metric_bundle"]
+        debiased_metrics = debiased_eval["metric_bundle"]
+        all_rows = self._build_metric_rows(baseline_metrics, debiased_metrics)
+        all_rows = sorted(
+            all_rows,
+            key=lambda row: (
+                0 if row["category"] == GENERAL_CATEGORY else 1,
+                COMPARISON_METRIC_ORDER[row["metric_id"]],
+            ),
+        )
+
+        general_rows = [row for row in all_rows if row["category"] == GENERAL_CATEGORY]
+        fairness_rows = [row for row in all_rows if row["category"] == FAIRNESS_CATEGORY]
+        row_lookup = self._build_metric_lookup(all_rows)
+        summary = self._build_summary(general_rows, fairness_rows, baseline_eval, debiased_eval)
+
+        visualizations = {
+            "general_chart": self._create_grouped_bar_chart(
+                self.GENERAL_CHART_METRIC_IDS,
+                baseline_metrics,
+                debiased_metrics,
+                "Baseline vs Debiased General Metrics",
+            ),
+            "fairness_chart": self._create_grouped_bar_chart(
+                self.FAIRNESS_CHART_METRIC_IDS,
+                baseline_metrics,
+                debiased_metrics,
+                "Baseline vs Debiased Fairness Metrics",
+            ),
+        }
+
+        fairness_top_cards = {
+            "fairness_score": row_lookup["fairness_score"],
+            "worst_case_disparity": row_lookup["worst_case_disparity_linf"],
+            "overall_disparity": row_lookup["overall_disparity_l2"],
+            "biggest_improvement": summary["biggest_fairness_improvement"],
+            "biggest_regression": summary["biggest_fairness_regression"],
+        }
+
+        return {
+            "success": True,
+            "summary": summary,
+            "general_metrics": {
+                "rows": general_rows,
+            },
+            "fairness_metrics": {
+                "top_cards": fairness_top_cards,
+                "core_rows": [row for row in fairness_rows if row["metric_id"] in COMPARISON_FAIRNESS_CORE_IDS],
+                "pairwise_rows": [row for row in fairness_rows if row["metric_id"] in COMPARISON_FAIRNESS_PAIRWISE_IDS],
+                "threshold_rows": [row for row in fairness_rows if row["metric_id"] in COMPARISON_FAIRNESS_THRESHOLD_IDS],
+            },
+            "model_snapshots": {
+                "baseline": self._build_snapshot("Baseline", baseline_metrics),
+                "debiased": self._build_snapshot("Debiased", debiased_metrics),
+            },
+            "visualizations": visualizations,
+            "metric_glossary": self._metric_glossary(),
+            "all_metric_rows": all_rows,
+            "reference_groups": {
+                "baseline": baseline_eval["reference_group"],
+                "debiased": debiased_eval["reference_group"],
+            },
+        }
+
+
+def _validate_required_columns(df, required_cols, file_label):
+    for col in required_cols:
+        if col not in df.columns:
+            raise ValueError(f"{file_label} is missing required column: {col}")
+
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -945,6 +1756,48 @@ def audit():
     except Exception as e:
         import traceback
         print("Failure")
+        return jsonify({"error": str(e), "traceback": traceback.format_exc()}), 500
+
+
+@app.route('/compare', methods=['POST'])
+def compare():
+    try:
+        if 'baseline_file' not in request.files:
+            return jsonify({"error": "Missing required file: baseline_file"}), 400
+        if 'debiased_file' not in request.files and 'comparison_file' not in request.files:
+            return jsonify({"error": "Missing required file: debiased_file"}), 400
+
+        baseline_file = request.files['baseline_file']
+        debiased_file = request.files.get('debiased_file') or request.files.get('comparison_file')
+        protected_col = request.form.get('protected_attribute', 'race').strip() or 'race'
+
+        baseline_df = pd.read_csv(baseline_file)
+        debiased_df = pd.read_csv(debiased_file)
+        required_cols = ['y_true', 'y_pred', 'y_prob']
+        _validate_required_columns(baseline_df, required_cols, "Baseline CSV")
+        _validate_required_columns(debiased_df, required_cols, "Debiased CSV")
+
+        comparator = DashboardDebiasedComparison(
+            baseline_df=baseline_df,
+            debiased_df=debiased_df,
+            protected_col=protected_col,
+        )
+        validation = comparator.validate_alignment()
+        report = comparator.generate_report()
+
+        return jsonify({
+            **report,
+            "dataset_info": {
+                "total_samples": len(baseline_df),
+                "groups": [str(group) for group in comparator.baseline_df[comparator.protected_col].unique()],
+                "protected_attribute": comparator.protected_col,
+            },
+            "validation": validation,
+        })
+    except (ValueError, KeyError) as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        import traceback
         return jsonify({"error": str(e), "traceback": traceback.format_exc()}), 500
 
 

@@ -288,6 +288,208 @@
             color: var(--medical-blue);
         }
 
+        .mode-toggle {
+            display: inline-flex;
+            background: #eef2ff;
+            padding: 0.35rem;
+            border-radius: 999px;
+            border: 1px solid #c7d2fe;
+            margin-bottom: 1.25rem;
+            gap: 0.35rem;
+        }
+
+        .mode-toggle-btn {
+            border: none;
+            background: transparent;
+            color: #4338ca;
+            font-weight: 700;
+            padding: 0.7rem 1.2rem;
+            border-radius: 999px;
+            transition: all 0.2s ease;
+        }
+
+        .mode-toggle-btn.active {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            box-shadow: 0 6px 16px rgba(99,102,241,0.25);
+        }
+
+        .compare-upload-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+
+        .upload-column h5 {
+            color: var(--medical-blue);
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+        }
+
+        .helper-note {
+            font-size: 0.9rem;
+            color: #475569;
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            margin-top: 1rem;
+        }
+
+        .results-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .comparison-score-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .comparison-mini-label {
+            color: #64748b;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 0.25rem;
+        }
+
+        .comparison-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.35rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #075985;
+            border: 1px solid #7dd3fc;
+        }
+
+        .comparison-badge.good {
+            background: #dcfce7;
+            color: #166534;
+            border-color: #86efac;
+        }
+
+        .comparison-badge.warn {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fcd34d;
+        }
+
+        .comparison-badge.bad {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #fca5a5;
+        }
+
+        .comparison-delta {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #475569;
+        }
+
+        .comparison-kicker {
+            color: #64748b;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-top: 0.85rem;
+        }
+
+        .compare-table-section {
+            margin-top: 1.5rem;
+        }
+
+        .compare-table-section h5 {
+            color: var(--medical-blue);
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.65rem;
+        }
+
+        .change-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.3rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .change-pill.improved {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .change-pill.degraded {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .change-pill.nochange {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        .snapshot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .snapshot-card {
+            background: linear-gradient(135deg, #ffffff, #f8fafc);
+            border: 2px solid #e5e7eb;
+            border-radius: 14px;
+            padding: 1.4rem;
+        }
+
+        .snapshot-card h4 {
+            color: var(--medical-blue);
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .snapshot-metric-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.8rem;
+        }
+
+        .snapshot-metric {
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 0.8rem;
+        }
+
+        .snapshot-metric .label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            color: #64748b;
+            font-weight: 700;
+            margin-bottom: 0.2rem;
+        }
+
+        .snapshot-metric .value {
+            font-size: 1.2rem;
+            color: var(--medical-blue);
+            font-weight: 800;
+        }
+
         @media (max-width: 640px) {
             .header h1 { font-size: 1.8rem; }
             .color-guide { gap: 0.7rem; font-size: 0.75rem; }
@@ -295,6 +497,8 @@
             .sticky-nav-link { font-size: 0.72rem; padding: 0.35rem 0.75rem; }
             .sticky-nav-inner { flex-direction: column; align-items: flex-start; }
             .summary-grid { grid-template-columns: 1fr; }
+            .compare-upload-grid { grid-template-columns: 1fr; }
+            .snapshot-metric-grid { grid-template-columns: 1fr; }
         }
 
         html { scroll-behavior: smooth; scroll-padding-top: 80px; }
@@ -325,13 +529,51 @@
     <!-- ── Upload Card ── -->
     <div class="upload-card">
         <div class="section-header"><i class="fas fa-upload fa-lg"></i><h2>Upload Model Predictions</h2></div>
-        <div class="file-upload-wrapper" id="dropZone">
-            <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
-            <h4>Drag &amp; Drop CSV File</h4>
-            <p class="text-muted">or click to browse</p>
-            <input type="file" id="csvFile" accept=".csv" style="display:none">
+        <div class="mode-toggle" id="modeToggle">
+            <button class="mode-toggle-btn active" type="button" data-mode="audit">Single Audit</button>
+            <button class="mode-toggle-btn" type="button" data-mode="compare">Baseline vs Debiased</button>
         </div>
-        <div class="file-info" id="fileInfo"><i class="fas fa-file-csv text-primary me-2"></i><strong id="fileName"></strong><span id="fileSize" class="text-muted ms-2"></span></div>
+
+        <div id="singleUploadSection">
+            <div class="file-upload-wrapper" id="dropZone">
+                <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                <h4>Drag &amp; Drop CSV File</h4>
+                <p class="text-muted">or click to browse</p>
+                <input type="file" id="csvFile" accept=".csv" style="display:none">
+            </div>
+            <div class="file-info" id="fileInfo"><i class="fas fa-file-csv text-primary me-2"></i><strong id="fileName"></strong><span id="fileSize" class="text-muted ms-2"></span></div>
+        </div>
+
+        <div id="compareUploadSection" style="display:none">
+            <div class="compare-upload-grid">
+                <div class="upload-column">
+                    <h5><i class="fas fa-layer-group me-2"></i>Baseline CSV</h5>
+                    <div class="file-upload-wrapper" id="baselineDropZone">
+                        <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                        <h4>Upload Baseline Audit</h4>
+                        <p class="text-muted">drag, drop, or click</p>
+                        <input type="file" id="baselineCsvFile" accept=".csv" style="display:none">
+                    </div>
+                    <div class="file-info" id="baselineFileInfo"><i class="fas fa-file-csv text-primary me-2"></i><strong id="baselineFileName"></strong><span id="baselineFileSize" class="text-muted ms-2"></span></div>
+                </div>
+
+                <div class="upload-column">
+                    <h5><i class="fas fa-code-compare me-2"></i>Debiased CSV</h5>
+                    <div class="file-upload-wrapper" id="debiasedDropZone">
+                        <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                        <h4>Upload Debiased Audit</h4>
+                        <p class="text-muted">drag, drop, or click</p>
+                        <input type="file" id="debiasedCsvFile" accept=".csv" style="display:none">
+                    </div>
+                    <div class="file-info" id="debiasedFileInfo"><i class="fas fa-file-csv text-primary me-2"></i><strong id="debiasedFileName"></strong><span id="debiasedFileSize" class="text-muted ms-2"></span></div>
+                </div>
+            </div>
+            <div class="helper-note">
+                <strong><i class="fas fa-circle-info me-2"></i>Baseline/debiased rule:</strong>
+                Both files must be audit CSVs from the same dataset and preserve the same row order.
+            </div>
+        </div>
+
         <div class="mt-4">
             <label class="form-label fw-bold"><i class="fas fa-user-shield me-2"></i>Protected Attribute Column</label>
             <input type="text" class="form-control form-control-lg" id="protectedAttr" placeholder="e.g. race, gender" value="race">
@@ -352,8 +594,8 @@
     <!-- ── Loading ── -->
     <div class="loading-spinner" id="loadingSpinner">
         <div class="spinner"></div>
-        <h4>Analyzing fairness metrics…</h4>
-        <p class="text-muted">Computing distributions, fairness metrics &amp; statistical tests</p>
+        <h4 id="loadingTitle">Analyzing fairness metrics…</h4>
+        <p class="text-muted" id="loadingSubtitle">Computing distributions, fairness metrics &amp; statistical tests</p>
     </div>
 
     <!-- ══════════════════════════════════════════════════════
@@ -578,46 +820,203 @@
         </div>
 
     </div><!-- /resultsSection -->
+
+    <div class="results-section" id="compareResultsSection">
+        <div class="metric-card" id="compareSummary">
+            <div class="results-toolbar">
+                <h3><i class="fas fa-code-compare"></i>Baseline vs Debiased Summary</h3>
+                <button class="btn btn-primary" id="downloadComparisonBtn" type="button">
+                    <i class="fas fa-download me-2"></i>Download Debiased Comparison CSV
+                </button>
+            </div>
+            <div class="summary-grid">
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-scale-balanced"></i></div>
+                        <h4>Fairness Score</h4>
+                    </div>
+                    <div class="comparison-mini-label">Lower is better</div>
+                    <div class="comparison-score-grid">
+                        <div>
+                            <div class="comparison-mini-label">Baseline</div>
+                            <div class="metric-value" id="compareSummaryBaselineScore">--</div>
+                        </div>
+                        <div>
+                            <div class="comparison-mini-label">Debiased</div>
+                            <div class="metric-value" id="compareSummaryComparisonScore">--</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+                        <div class="comparison-delta" id="compareSummaryDelta">Δ --</div>
+                        <div class="comparison-badge" id="compareSummaryWinner">--</div>
+                    </div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-clipboard-list"></i></div>
+                        <h4>Verdict</h4>
+                    </div>
+                    <div class="summary-assessment" id="compareSummaryFairnessVerdict">--</div>
+                    <p class="comparison-kicker mb-2" id="compareSummaryUtilityVerdict">--</p>
+                    <p class="comparison-kicker mb-0">This verdict is anchored on Fairness Score first, then utility movement in accuracy, AUROC, and Brier score.</p>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-list-check"></i></div>
+                        <h4>Metric Counts</h4>
+                    </div>
+                    <div class="comparison-kicker" id="compareGeneralCounts">--</div>
+                    <div class="comparison-kicker" id="compareFairnessCounts">--</div>
+                </div>
+            </div>
+            <div class="info-box mt-3" id="compareNarrativeSummary">--</div>
+        </div>
+
+        <div class="metric-card" id="compareGeneral">
+            <h3><i class="fas fa-chart-column"></i>Baseline vs Debiased General Metrics</h3>
+            <div class="chart-container mb-4">
+                <img class="chart-img" id="compareGeneralChart" alt="Baseline vs debiased general metrics chart">
+            </div>
+            <div class="metric-table" id="compareGeneralTable"></div>
+        </div>
+
+        <div class="metric-card" id="compareFairness">
+            <h3><i class="fas fa-balance-scale-right"></i>Baseline vs Debiased Fairness Metrics</h3>
+            <div class="comparison-score-grid mb-4" id="compareFairnessTopCards"></div>
+            <div class="chart-container mb-4">
+                <img class="chart-img" id="compareFairnessChart" alt="Baseline vs debiased fairness metrics chart">
+            </div>
+            <div class="compare-table-section">
+                <h5>Core Gaps</h5>
+                <div class="metric-table" id="compareFairnessCoreTable"></div>
+            </div>
+            <div class="compare-table-section">
+                <h5>Pairwise / Reference Metrics</h5>
+                <div class="metric-table" id="compareFairnessPairwiseTable"></div>
+            </div>
+            <div class="compare-table-section">
+                <h5>Threshold / Stability Metrics</h5>
+                <div class="metric-table" id="compareFairnessThresholdTable"></div>
+            </div>
+        </div>
+
+        <div class="metric-card" id="compareSnapshots">
+            <h3><i class="fas fa-id-card"></i>Model Snapshots</h3>
+            <div class="snapshot-grid">
+                <div class="snapshot-card" id="baselineSnapshot"></div>
+                <div class="snapshot-card" id="debiasedSnapshot"></div>
+            </div>
+        </div>
+
+        <div class="metric-card" id="compareGlossary">
+            <div class="collapsible-header" onclick="toggleGlossarySection('compareGlossaryContent','compareGlossaryIcon')">
+                <h5><i class="fas fa-book me-2"></i>Baseline vs Debiased Metric Glossary</h5>
+                <i class="fas fa-chevron-down" id="compareGlossaryIcon"></i>
+            </div>
+            <div class="collapsible-content" id="compareGlossaryContent">
+                <div id="compareGlossaryCards" style="padding-top:0.75rem"></div>
+            </div>
+        </div>
+    </div><!-- /compareResultsSection -->
 </div><!-- /main-container -->
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-// ═══════════════════════════════════════════════════════════
-// NAVIGATION
-// ═══════════════════════════════════════════════════════════
-function scrollToSection(id, openGlossary = false) {
-    const elem = document.getElementById(id);
-    if (elem) {
-        // If it's the glossary and openGlossary is true, expand it first
-        if (id === 'glossary' && openGlossary) {
-            const content = document.getElementById('glossaryContent');
-            const icon = document.getElementById('glossaryIcon');
-            if (!content.classList.contains('active')) {
-                content.classList.add('active');
-                icon.classList.remove('fa-chevron-down');
-                icon.classList.add('fa-chevron-up');
-            }
-        }
-
-        const navHeight = document.querySelector('.sticky-nav').offsetHeight;
-        const targetPos = elem.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
-        window.scrollTo({ top: targetPos, behavior: 'smooth' });
+const NAV_CONFIG = {
+    audit: {
+        navSummary: { target: 'summary', label: 'Summary', visible: true },
+        navPerformance: { target: 'performance', label: 'General Performance', visible: true },
+        navFairness: { target: 'fairness', label: 'Fairness Metrics', visible: true },
+        navProbability: { target: 'probability', label: 'Probability Analysis', visible: true },
+        navThreshold: { target: 'threshold', label: 'Threshold Analysis', visible: true },
+        navGlossary: { target: 'glossary', label: 'Metrics Glossary', visible: true },
+    },
+    compare: {
+        navSummary: { target: 'compareSummary', label: 'Summary', visible: true },
+        navPerformance: { target: 'compareGeneral', label: 'General Metrics', visible: true },
+        navFairness: { target: 'compareFairness', label: 'Fairness Metrics', visible: true },
+        navProbability: { target: null, label: '', visible: false },
+        navThreshold: { target: 'compareSnapshots', label: 'Model Snapshots', visible: true },
+        navGlossary: { target: 'compareGlossary', label: 'Glossary', visible: true },
     }
+};
+
+const GLOSSARY_CONFIG = {
+    audit: { contentId: 'glossaryContent', iconId: 'glossaryIcon' },
+    compare: { contentId: 'compareGlossaryContent', iconId: 'compareGlossaryIcon' },
+};
+
+const carousels = {};
+let currentMode = 'audit';
+let currentResultsMode = null;
+let latestComparisonRows = [];
+let selectedFiles = { single: null, baseline: null, debiased: null };
+
+const analyzeBtn = document.getElementById('analyzeBtn');
+const modeButtons = document.querySelectorAll('.mode-toggle-btn');
+const loadingSpinner = document.getElementById('loadingSpinner');
+const loadingTitle = document.getElementById('loadingTitle');
+const loadingSubtitle = document.getElementById('loadingSubtitle');
+
+function getNavTarget(baseSectionId) {
+    const mode = currentResultsMode || currentMode || 'audit';
+    const config = NAV_CONFIG[mode];
+    const match = Object.values(config).find(item => item.target === baseSectionId || item.target === `compare${baseSectionId.charAt(0).toUpperCase()}${baseSectionId.slice(1)}`) || null;
+    if (mode === 'compare') {
+        const compareMap = {
+            summary: 'compareSummary',
+            performance: 'compareGeneral',
+            fairness: 'compareFairness',
+            threshold: 'compareSnapshots',
+            glossary: 'compareGlossary',
+        };
+        return compareMap[baseSectionId] || baseSectionId;
+    }
+    return baseSectionId;
 }
 
-function enableNavLinks() {
-    ['navSummary', 'navPerformance', 'navFairness', 'navProbability', 'navThreshold', 'navGlossary'].forEach(id => {
-        document.getElementById(id).classList.remove('disabled');
+function scrollToSection(id, openGlossary = false) {
+    const targetId = getNavTarget(id);
+    const elem = document.getElementById(targetId);
+    if (!elem) return;
+
+    if ((targetId === 'glossary' || targetId === 'compareGlossary') && openGlossary) {
+        const glossaryConfig = currentResultsMode === 'compare' ? GLOSSARY_CONFIG.compare : GLOSSARY_CONFIG.audit;
+        openGlossarySection(glossaryConfig.contentId, glossaryConfig.iconId);
+    }
+
+    const navHeight = document.querySelector('.sticky-nav').offsetHeight;
+    const targetPos = elem.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
+    window.scrollTo({ top: targetPos, behavior: 'smooth' });
+}
+
+function configureNav(mode, enabled = false) {
+    const config = NAV_CONFIG[mode];
+    Object.entries(config).forEach(([navId, item]) => {
+        const elem = document.getElementById(navId);
+        if (!elem) return;
+        elem.textContent = item.label;
+        elem.style.display = item.visible ? 'block' : 'none';
+        elem.classList.toggle('disabled', !enabled);
     });
 }
 
-// ═══════════════════════════════════════════════════════════
-// CAROUSEL ENGINE
-// ═══════════════════════════════════════════════════════════
-const carousels = {};
+function setResultsMode(mode) {
+    currentResultsMode = mode;
+    configureNav(mode, true);
+}
+
+function clearResults() {
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('compareResultsSection').style.display = 'none';
+    currentResultsMode = null;
+    configureNav(currentMode, false);
+}
 
 function initCarousel(id, total) {
-    carousels[id] = { index: 0, total };
+    carousels[id] = { index: 0, total: Math.max(total, 1) };
     updateCarouselUI(id);
 }
 
@@ -625,6 +1024,7 @@ function carousel(id, dir) {
     const c = carousels[id];
     if (!c) return;
     const slides = document.querySelectorAll(`#${id}Slides .carousel-slide`);
+    if (!slides.length) return;
     slides[c.index].classList.remove('active');
     c.index = Math.max(0, Math.min(c.total - 1, c.index + dir));
     slides[c.index].classList.add('active');
@@ -633,54 +1033,107 @@ function carousel(id, dir) {
 
 function updateCarouselUI(id) {
     const c = carousels[id];
-    const cur  = document.getElementById(id + 'Cur');
-    const tot  = document.getElementById(id + 'Total');
+    const cur = document.getElementById(id + 'Cur');
+    const tot = document.getElementById(id + 'Total');
     const prev = document.getElementById(id + 'Prev');
     const next = document.getElementById(id + 'Next');
-    if (cur)  cur.textContent  = c.index + 1;
-    if (tot)  tot.textContent  = c.total;
-    if (prev) prev.disabled    = c.index === 0;
-    if (next) next.disabled    = c.index === c.total - 1;
+    if (cur) cur.textContent = c.index + 1;
+    if (tot) tot.textContent = c.total;
+    if (prev) prev.disabled = c.index === 0;
+    if (next) next.disabled = c.index === c.total - 1;
 }
 
-// ═══════════════════════════════════════════════════════════
-// FILE HANDLING
-// ═══════════════════════════════════════════════════════════
-let selectedFile = null;
-const dropZone   = document.getElementById('dropZone');
-const fileInput  = document.getElementById('csvFile');
-const analyzeBtn = document.getElementById('analyzeBtn');
-
-function getAuditEndpoint() {
-    if (window.location.protocol === 'file:') {
-        return null;
-    }
-    if (window.location.origin.startsWith('http://') || window.location.origin.startsWith('https://')) {
-        return `${window.location.origin}/audit`;
-    }
-    return null;
+function toggleGlossarySection(contentId, iconId) {
+    const content = document.getElementById(contentId);
+    const icon = document.getElementById(iconId);
+    content.classList.toggle('active');
+    icon.classList.toggle('fa-chevron-down');
+    icon.classList.toggle('fa-chevron-up');
 }
 
-function getAuditEndpoints() {
+function openGlossarySection(contentId, iconId) {
+    const content = document.getElementById(contentId);
+    const icon = document.getElementById(iconId);
+    if (!content.classList.contains('active')) {
+        content.classList.add('active');
+        icon.classList.remove('fa-chevron-down');
+        icon.classList.add('fa-chevron-up');
+    }
+}
+
+function toggleGlossary() {
+    toggleGlossarySection('glossaryContent', 'glossaryIcon');
+}
+
+function setMode(mode) {
+    currentMode = mode;
+    modeButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
+    document.getElementById('singleUploadSection').style.display = mode === 'audit' ? 'block' : 'none';
+    document.getElementById('compareUploadSection').style.display = mode === 'compare' ? 'block' : 'none';
+    analyzeBtn.innerHTML = mode === 'audit'
+        ? '<i class="fas fa-chart-line me-2"></i>Run Comprehensive Fairness Audit'
+        : '<i class="fas fa-code-compare me-2"></i>Run Baseline vs Debiased';
+    clearResults();
+    updateAnalyzeButtonState();
+}
+
+function updateAnalyzeButtonState() {
+    const ready = currentMode === 'audit'
+        ? Boolean(selectedFiles.single)
+        : Boolean(selectedFiles.baseline && selectedFiles.debiased);
+    analyzeBtn.disabled = !ready;
+}
+
+function bindUpload(dropZoneId, inputId, key, infoId, nameId, sizeId) {
+    const dropZone = document.getElementById(dropZoneId);
+    const input = document.getElementById(inputId);
+    if (!dropZone || !input) return;
+
+    dropZone.addEventListener('click', () => input.click());
+    dropZone.addEventListener('dragover', event => event.preventDefault());
+    dropZone.addEventListener('drop', event => {
+        event.preventDefault();
+        if (event.dataTransfer.files[0]) handleFile(key, event.dataTransfer.files[0], infoId, nameId, sizeId);
+    });
+    input.addEventListener('change', event => {
+        if (event.target.files[0]) handleFile(key, event.target.files[0], infoId, nameId, sizeId);
+    });
+}
+
+function handleFile(key, file, infoId, nameId, sizeId) {
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+        alert('Please upload a CSV file.');
+        return;
+    }
+
+    selectedFiles[key] = file;
+    document.getElementById(nameId).textContent = file.name;
+    document.getElementById(sizeId).textContent = `(${(file.size / 1024).toFixed(2)} KB)`;
+    document.getElementById(infoId).style.display = 'block';
+    updateAnalyzeButtonState();
+}
+
+function getEndpoints(routeName) {
     const endpoints = [];
-    const primary = getAuditEndpoint();
+    if (window.location.protocol !== 'file:' && (window.location.origin.startsWith('http://') || window.location.origin.startsWith('https://'))) {
+        endpoints.push(`${window.location.origin}/${routeName}`);
+    }
 
-    if (primary) endpoints.push(primary);
-
-    for (const fallback of [
-        'http://127.0.0.1:5000/audit',
-        'http://localhost:5000/audit',
-        'http://127.0.0.1:5050/audit',
-        'http://localhost:5050/audit'
+    for (const base of [
+        'http://127.0.0.1:5000',
+        'http://localhost:5000',
+        'http://127.0.0.1:5050',
+        'http://localhost:5050'
     ]) {
-        if (!endpoints.includes(fallback)) endpoints.push(fallback);
+        const endpoint = `${base}/${routeName}`;
+        if (!endpoints.includes(endpoint)) endpoints.push(endpoint);
     }
 
     return endpoints;
 }
 
-async function submitAuditRequest(fd) {
-    const endpoints = getAuditEndpoints();
+async function submitRequest(fd, routeName) {
+    const endpoints = getEndpoints(routeName);
     let lastError = null;
 
     for (const endpoint of endpoints) {
@@ -705,320 +1158,501 @@ async function submitAuditRequest(fd) {
         }
     }
 
-    throw lastError || new Error('All audit endpoints failed');
+    throw lastError || new Error(`All ${routeName} endpoints failed`);
 }
 
-dropZone.addEventListener('click', () => fileInput.click());
-dropZone.addEventListener('dragover', e => e.preventDefault());
-dropZone.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
-fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
-
-function handleFile(f) {
-    if (!f.name.endsWith('.csv')) { alert('Please upload a CSV file'); return; }
-    selectedFile = f;
-    document.getElementById('fileName').textContent = f.name;
-    document.getElementById('fileSize').textContent = `(${(f.size/1024).toFixed(2)} KB)`;
-    document.getElementById('fileInfo').style.display = 'block';
-    analyzeBtn.disabled = false;
-}
-
-function toggleGlossary() {
-    const c = document.getElementById('glossaryContent');
-    const i = document.getElementById('glossaryIcon');
-    c.classList.toggle('active');
-    i.classList.toggle('fa-chevron-down');
-    i.classList.toggle('fa-chevron-up');
-}
-
-// ═══════════════════════════════════════════════════════════
-// SUBMIT
-// ═══════════════════════════════════════════════════════════
-analyzeBtn.addEventListener('click', async () => {
-    if (!selectedFile) return;
-    const fd = new FormData();
-    fd.append('file', selectedFile);
-    fd.append('protected_attribute', document.getElementById('protectedAttr').value);
-
-    document.getElementById('loadingSpinner').style.display = 'block';
-    document.getElementById('resultsSection').style.display = 'none';
-
-    try {
-        const { data, endpoint } = await submitAuditRequest(fd);
-        console.log('Audit request succeeded via:', endpoint);
-        if (data.success) displayResults(data);
-        else alert('Error: ' + data.error);
-    } catch (e) {
-        alert('Error: ' + e.message + '. Make sure the Flask app is running on http://127.0.0.1:5000 or http://127.0.0.1:5050.');
+function setLoadingState(mode) {
+    if (mode === 'compare') {
+        loadingTitle.textContent = 'Comparing baseline and debiased fairness...';
+        loadingSubtitle.textContent = 'Validating both audits, computing metric deltas, and building the debiased comparison report';
+    } else {
+        loadingTitle.textContent = 'Analyzing fairness metrics…';
+        loadingSubtitle.textContent = 'Computing distributions, fairness metrics & statistical tests';
     }
-    finally { document.getElementById('loadingSpinner').style.display = 'none'; }
-});
-
-// ═══════════════════════════════════════════════════════════
-// RENDER RESULTS
-// ═══════════════════════════════════════════════════════════
-function displayResults(data) {
-    const R = data.report;
-
-    // ══════════ SUMMARY SECTION ══════════
-    document.getElementById('summaryRefGroup').textContent = R.reference_group;
-
-    const summaryRb = document.getElementById('summaryRiskBadge');
-    summaryRb.textContent = R.risk_assessment.level + ' RISK';
-    summaryRb.className = 'risk-badge ' + R.risk_assessment.level.toLowerCase();
-    document.getElementById('summaryRiskScore').textContent = R.risk_assessment.score.toFixed(4);
-
-    // Use comprehensive summary
-    const summary = R.comprehensive_summary;
-    document.getElementById('summaryAssessment').textContent = summary.assessment;
-    document.getElementById('summaryExplanation').textContent = summary.explanation;
-
-    // ══════════ GROUP PERFORMANCE ══════════
-    renderGroupTable(R.group_metrics, R.overall_metrics, R.reference_group);
-
-    // Performance chart carousel (6 charts including AUROC and calibration)
-    const perfNames = ['Accuracy by Group','True Positive Rate (Sensitivity)','False Positive Rate','False Negative Rate','AUROC by Group','Calibration: Predicted Probabilities vs Actual Prevalence'];
-    let perfHtml = '';
-    for (let i = 0; i < 6; i++) {
-        const cls = i === 0 ? 'carousel-slide active' : 'carousel-slide';
-        perfHtml += `<div class="${cls}"><img class="chart-img" src="data:image/png;base64,${R.visualizations['perf_chart_'+i]}" alt="${perfNames[i]}"></div>`;
-    }
-    document.getElementById('perfSlides').innerHTML = perfHtml;
-    initCarousel('perf', 6);
-
-    // ══════════ FAIRNESS METRICS ══════════
-    if (R.fairness_metrics) renderFairness(R.fairness_metrics, R.disparity_gaps);
-
-    // ══════════ PROBABILITY DISTRIBUTION ══════════
-    if (R.score_distribution && R.score_distribution.conditional_ks) {
-        renderKsSummary(R.score_distribution.conditional_ks);
-        renderConfidenceCarousel('neg', R.visualizations.confidence_dist_negative, R.score_distribution.conditional_ks.negative_class, R.reference_group);
-        renderConfidenceCarousel('pos', R.visualizations.confidence_dist_positive, R.score_distribution.conditional_ks.positive_class, R.reference_group);
-    }
-
-    // ══════════ THRESHOLD ANALYSIS ══════════
-    if (R.threshold_analysis) renderThresholdSection(R.threshold_analysis, R.visualizations);
-
-    // ══════════ GLOSSARY ══════════
-    if (R.metric_glossary) renderGlossary(R.metric_glossary);
-
-    document.getElementById('resultsSection').style.display = 'block';
-    enableNavLinks();
-
-    // Scroll to summary
-    setTimeout(() => {
-        const summarySection = document.getElementById('summary');
-        if (summarySection) {
-            const navHeight = document.querySelector('.sticky-nav').offsetHeight;
-            const targetPos = summarySection.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
-            window.scrollTo({ top: targetPos, behavior: 'smooth' });
-        }
-    }, 100);
 }
 
-// ── Group table ──
+function formatValue(value) {
+    return value === null || value === undefined || Number.isNaN(value) ? 'N/A' : Number(value).toFixed(4);
+}
+
+function formatSignedValue(value) {
+    if (value === null || value === undefined || Number.isNaN(value)) return 'N/A';
+    const sign = value > 0 ? '+' : '';
+    return `${sign}${Number(value).toFixed(4)}`;
+}
+
+function changePillClass(change) {
+    if (change.includes('Improved')) return 'improved';
+    if (change.includes('Degraded')) return 'degraded';
+    return 'nochange';
+}
+
+function metricSeverity(value) {
+    if (value === null || value === undefined || Number.isNaN(value)) return 'var(--info)';
+    if (value > 0.2) return 'var(--danger)';
+    if (value > 0.1) return 'var(--warning)';
+    return 'var(--success)';
+}
+
+function renderGlossary(glossary, containerId = 'glossaryCards', orderedCategories = null) {
+    const categories = orderedCategories || [
+        'General Performance Metrics',
+        'Fairness Metrics',
+        'Probability Distribution Metrics',
+        'Threshold Analysis Metrics'
+    ];
+
+    let html = '';
+    categories.forEach(category => {
+        if (!glossary[category]) return;
+        html += `<h5 class="mt-3 mb-2 text-primary">${category}</h5>`;
+        Object.entries(glossary[category]).forEach(([name, details]) => {
+            html += `<div class="glossary-card">
+                <h6>${name}</h6>
+                ${details.formula ? `<div class="formula">${details.formula}</div>` : ''}
+                ${details.layman ? `<p class="mt-2 mb-1"><strong>In plain English:</strong> ${details.layman}</p>` : ''}
+                ${details.ideal ? `<p class="mb-1"><strong>Ideal:</strong> ${details.ideal}</p>` : ''}
+                ${details.fairness_meaning ? `<p class="mb-1"><strong>Fairness meaning:</strong> ${details.fairness_meaning}</p>` : ''}
+                ${details.interpretation ? `<p class="mb-1"><strong>How to interpret:</strong> ${details.interpretation}</p>` : ''}
+                ${details.what_it_means ? `<p class="mb-1"><strong>What it means:</strong> ${details.what_it_means}</p>` : ''}
+                ${details.example ? `<div class="example"><strong>Example:</strong> ${details.example}</div>` : ''}
+            </div>`;
+        });
+    });
+    document.getElementById(containerId).innerHTML = html;
+}
+
 function renderGroupTable(metrics, overallMetrics, refGroup) {
     const groups = Object.keys(metrics.n);
     const cols = ['n','prevalence','accuracy','recall_tpr','fpr','fnr','precision','auc','brier'];
     const labels = { n:'Size', prevalence:'Prevalence', accuracy:'Accuracy', recall_tpr:'TPR', fpr:'FPR', fnr:'FNR', precision:'Precision', auc:'AUC', brier:'Brier' };
-    let h = '<div class="table-responsive"><table class="table metric-table"><thead><tr><th>Group</th>' + cols.map(c=>`<th>${labels[c]}</th>`).join('') + '</tr></thead><tbody>';
-    groups.forEach(g => {
-        const isRef = g === refGroup;
+    let html = '<div class="table-responsive"><table class="table metric-table"><thead><tr><th>Group</th>' + cols.map(col => `<th>${labels[col]}</th>`).join('') + '</tr></thead><tbody>';
+
+    groups.forEach(group => {
+        const isRef = group === refGroup;
         const style = isRef ? ' style="background:linear-gradient(135deg,#fef3c7,#fde68a);font-weight:600"' : '';
-        h += `<tr${style}><td>${g}${isRef ? '<span class="badge-ref">REF</span>' : ''}</td>`;
-        cols.forEach(c => {
-            const v = metrics[c][g];
-            // Format Size as whole number, others with 4 decimals
-            const formatted = c === 'n' ? v : (typeof v === 'number' ? v.toFixed(4) : v);
-            h += `<td>${formatted}</td>`;
+        html += `<tr${style}><td>${group}${isRef ? '<span class="badge-ref">REF</span>' : ''}</td>`;
+        cols.forEach(col => {
+            const value = metrics[col][group];
+            html += `<td>${col === 'n' ? value : (typeof value === 'number' ? value.toFixed(4) : value)}</td>`;
         });
-        h += '</tr>';
+        html += '</tr>';
     });
+
     if (overallMetrics) {
-        h += '<tr style="background:linear-gradient(135deg,#eff6ff,#dbeafe);font-weight:600"><td>Overall</td>';
-        cols.forEach(c => {
-            const v = overallMetrics[c];
-            const formatted = c === 'n' ? v : (typeof v === 'number' ? v.toFixed(4) : v);
-            h += `<td>${formatted}</td>`;
+        html += '<tr style="background:linear-gradient(135deg,#eff6ff,#dbeafe);font-weight:600"><td>Overall</td>';
+        cols.forEach(col => {
+            const value = overallMetrics[col];
+            html += `<td>${col === 'n' ? value : (typeof value === 'number' ? value.toFixed(4) : value)}</td>`;
         });
-        h += '</tr>';
+        html += '</tr>';
     }
-    h += '</tbody></table></div>';
-    document.getElementById('groupMetricsTable').innerHTML = h;
+
+    html += '</tbody></table></div>';
+    document.getElementById('groupMetricsTable').innerHTML = html;
 }
 
-// ── Fairness metrics: horizontal scroll + pairwise carousel ──
-function renderFairness(fm, gaps) {
-    const maxSummary = fm.summary.max_disparity;
-    const meanSummary = fm.summary.mean_disparity;
-    const sortedMax = Object.entries(maxSummary).sort((a,b) => b[1]-a[1]);
-    const sortedMean = Object.entries(meanSummary).sort((a,b) => b[1]-a[1]);
+function renderFairness(fm) {
+    const sortedMax = Object.entries(fm.summary.max_disparity).sort((a, b) => b[1] - a[1]);
+    const sortedMean = Object.entries(fm.summary.mean_disparity).sort((a, b) => b[1] - a[1]);
 
-    const buildCards = (entries) => entries.map(([name, val]) => {
-        const col = val > 0.2 ? 'var(--danger)' : val > 0.1 ? 'var(--warning)' : 'var(--success)';
-        return `<div class="scroll-card"><h6>${name}</h6><div class="val" style="color:${col}">${val.toFixed(4)}</div><small>vs reference group</small></div>`;
-    }).join('');
+    const buildCards = entries => entries.map(([name, value]) => `
+        <div class="scroll-card">
+            <h6>${name}</h6>
+            <div class="val" style="color:${metricSeverity(value)}">${value.toFixed(4)}</div>
+            <small>vs reference group</small>
+        </div>
+    `).join('');
 
     document.getElementById('scrollTrackMax').innerHTML = buildCards(sortedMax);
     document.getElementById('scrollTrackMean').innerHTML = buildCards(sortedMean);
 
-    // Pairwise carousel
     const pairs = Object.entries(fm.pairwise_comparisons);
     let pairHtml = '';
-    pairs.forEach(([comp, metrics], idx) => {
-        const [gA, gB] = comp.split('_vs_');
-        const cls = idx === 0 ? 'carousel-slide active' : 'carousel-slide';
+    pairs.forEach(([comparisonKey, metrics], idx) => {
+        const [groupA, groupB] = comparisonKey.split('_vs_');
         let metricBoxes = '';
-        for (const [mName, val] of Object.entries(metrics)) {
-            const abs = Math.abs(val);
-            const sev = abs > 0.2 ? 'danger' : abs > 0.1 ? 'warning' : 'success';
+        Object.entries(metrics).forEach(([name, value]) => {
+            const severity = Math.abs(value) > 0.2 ? 'danger' : Math.abs(value) > 0.1 ? 'warning' : 'success';
             metricBoxes += `<div class="col-6 col-md-4 mb-2">
-                <div class="info-box ${sev}" style="margin:0;padding:0.7rem 0.8rem">
-                    <strong style="font-size:0.78rem">${mName}</strong>
-                    <div class="metric-value" style="font-size:1.35rem">${val.toFixed(4)}</div>
-                    <small>${interpretMetric(mName, val)}</small>
+                <div class="info-box ${severity}" style="margin:0;padding:0.7rem 0.8rem">
+                    <strong style="font-size:0.78rem">${name}</strong>
+                    <div class="metric-value" style="font-size:1.35rem">${value.toFixed(4)}</div>
+                    <small>${interpretMetric(name, value)}</small>
                 </div>
             </div>`;
-        }
-        pairHtml += `<div class="${cls}">
+        });
+        pairHtml += `<div class="${idx === 0 ? 'carousel-slide active' : 'carousel-slide'}">
             <div class="comparison-row">
-                <h6><i class="fas fa-users me-2"></i>${gA} vs ${gB}</h6>
+                <h6><i class="fas fa-users me-2"></i>${groupA} vs ${groupB}</h6>
                 <div class="row">${metricBoxes}</div>
             </div>
         </div>`;
     });
-    document.getElementById('pairSlides').innerHTML = pairHtml;
-    initCarousel('pair', pairs.length);
+
+    document.getElementById('pairSlides').innerHTML = pairHtml || '<div class="carousel-slide active"><p class="text-muted mb-0">No pairwise comparisons available.</p></div>';
+    initCarousel('pair', Math.max(pairs.length, 1));
 }
 
-function interpretMetric(name, val) {
-    const a = Math.abs(val);
-    if (name.includes('EOD') || name.includes('Equal Opportunity')) return a < 0.05 ? 'Similar detection rates' : a < 0.1 ? 'Moderate difference' : 'Significant disparity';
-    return a < 0.05 ? 'Minimal disparity' : a < 0.1 ? 'Moderate disparity' : 'Significant disparity';
+function interpretMetric(name, value) {
+    const absValue = Math.abs(value);
+    if (name.includes('EOD') || name.includes('Equal Opportunity')) return absValue < 0.05 ? 'Similar detection rates' : absValue < 0.1 ? 'Moderate difference' : 'Significant disparity';
+    return absValue < 0.05 ? 'Minimal disparity' : absValue < 0.1 ? 'Moderate disparity' : 'Significant disparity';
 }
 
-// ── KS summary ──
 function renderKsSummary(ks) {
-    const s = ks.summary;
-    const sev = (s.max_ks_positive_class > 0.2 || s.max_ks_negative_class > 0.2) ? 'danger' : (s.max_ks_positive_class > 0.1 || s.max_ks_negative_class > 0.1) ? 'warning' : 'success';
-    document.getElementById('conditionalKsSummary').innerHTML = `<div class="info-box ${sev}">${s.interpretation}</div>`;
-
-    const posCol = s.max_ks_positive_class > 0.2 ? 'var(--danger)' : s.max_ks_positive_class > 0.1 ? 'var(--warning)' : 'var(--success)';
-    const negCol = s.max_ks_negative_class > 0.2 ? 'var(--danger)' : s.max_ks_negative_class > 0.1 ? 'var(--warning)' : 'var(--success)';
-
-    document.getElementById('ksPositiveVal').innerHTML = `<span style="color:${posCol}">${s.max_ks_positive_class.toFixed(4)}</span>`;
-    document.getElementById('ksNegativeVal').innerHTML = `<span style="color:${negCol}">${s.max_ks_negative_class.toFixed(4)}</span>`;
+    const summary = ks.summary;
+    const severity = (summary.max_ks_positive_class > 0.2 || summary.max_ks_negative_class > 0.2) ? 'danger' : (summary.max_ks_positive_class > 0.1 || summary.max_ks_negative_class > 0.1) ? 'warning' : 'success';
+    document.getElementById('conditionalKsSummary').innerHTML = `<div class="info-box ${severity}">${summary.interpretation}</div>`;
+    document.getElementById('ksPositiveVal').innerHTML = `<span style="color:${metricSeverity(summary.max_ks_positive_class)}">${summary.max_ks_positive_class.toFixed(4)}</span>`;
+    document.getElementById('ksNegativeVal').innerHTML = `<span style="color:${metricSeverity(summary.max_ks_negative_class)}">${summary.max_ks_negative_class.toFixed(4)}</span>`;
 }
 
-// ── Confidence distribution carousel (neg / pos) ──
 function renderConfidenceCarousel(id, charts, ksArr, refGroup) {
-    if (!charts || typeof charts !== 'object') { document.getElementById(id+'Slides').innerHTML = '<p class="text-muted">No data.</p>'; initCarousel(id,1); return; }
-    const groups = Object.keys(charts);
-    if (!groups.length) { document.getElementById(id+'Slides').innerHTML = '<p class="text-muted">No comparisons available.</p>'; initCarousel(id,1); return; }
-    const ks = Array.isArray(ksArr) ? ksArr : [];
+    if (!charts || typeof charts !== 'object' || !Object.keys(charts).length) {
+        document.getElementById(id + 'Slides').innerHTML = '<div class="carousel-slide active"><p class="text-muted mb-0">No comparisons available.</p></div>';
+        initCarousel(id, 1);
+        return;
+    }
 
+    const groups = Object.keys(charts);
+    const ks = Array.isArray(ksArr) ? ksArr : [];
     let html = '';
-    groups.forEach((g, i) => {
-        const info = ks.find(k => k.group === g) || {};
-        const cls = i === 0 ? 'carousel-slide active' : 'carousel-slide';
-        const sevCls = (info.ks_statistic||0) > 0.2 ? 'danger' : (info.ks_statistic||0) > 0.1 ? 'warning' : 'success';
-        html += `<div class="${cls}">
+    groups.forEach((group, idx) => {
+        const info = ks.find(item => item.group === group) || {};
+        const severity = (info.ks_statistic || 0) > 0.2 ? 'danger' : (info.ks_statistic || 0) > 0.1 ? 'warning' : 'success';
+        html += `<div class="${idx === 0 ? 'carousel-slide active' : 'carousel-slide'}">
             <div class="row">
-                <div class="col-md-8"><img class="chart-img" src="data:image/png;base64,${charts[g]}" alt="${g}"></div>
+                <div class="col-md-8"><img class="chart-img" src="data:image/png;base64,${charts[group]}" alt="${group}"></div>
                 <div class="col-md-4 mt-3 mt-md-0">
-                    <div class="metric-box"><h6>KS Statistic</h6>
-                        <div class="value" style="color:${(info.ks_statistic||0)>0.2?'var(--danger)':(info.ks_statistic||0)>0.1?'var(--warning)':'var(--success)'}">${(info.ks_statistic||0).toFixed(4)}</div>
-                        <small class="text-muted">Distribution difference</small></div>
-                    <div class="metric-box mt-2"><h6>Mean Prob (${g})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_group||0).toFixed(4)}</div></div>
-                    <div class="metric-box mt-2"><h6>Mean Prob (${refGroup})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_reference||0).toFixed(4)}</div></div>
-                    <div class="info-box ${sevCls} mt-2" style="margin:0.5rem 0 0">
-                        <strong>More Confident:</strong> ${info.more_confident_group||'N/A'}<br>
-                        <strong>Difference:</strong> ${(info.confidence_difference||0).toFixed(4)}<br><br>
-                        ${info.interpretation||''}
+                    <div class="metric-box"><h6>KS Statistic</h6><div class="value" style="color:${metricSeverity(info.ks_statistic || 0)}">${(info.ks_statistic || 0).toFixed(4)}</div><small class="text-muted">Distribution difference</small></div>
+                    <div class="metric-box mt-2"><h6>Mean Prob (${group})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_group || 0).toFixed(4)}</div></div>
+                    <div class="metric-box mt-2"><h6>Mean Prob (${refGroup})</h6><div class="value" style="font-size:1.3rem">${(info.mean_prob_reference || 0).toFixed(4)}</div></div>
+                    <div class="info-box ${severity} mt-2" style="margin:0.5rem 0 0">
+                        <strong>More Confident:</strong> ${info.more_confident_group || 'N/A'}<br>
+                        <strong>Difference:</strong> ${(info.confidence_difference || 0).toFixed(4)}<br><br>
+                        ${info.interpretation || ''}
                     </div>
                 </div>
             </div>
         </div>`;
     });
-    document.getElementById(id+'Slides').innerHTML = html;
+    document.getElementById(id + 'Slides').innerHTML = html;
     initCarousel(id, groups.length);
 }
 
-// ── Threshold section ──
-function renderThresholdSection(td, vis) {
-    // Averaged fairness
-    const av = td.threshold_averaged_fairness;
-    document.getElementById('thresholdAveragedInterpretation').innerHTML = av.interpretation;
+function renderThresholdSection(thresholdData, visualizations) {
+    const averaged = thresholdData.threshold_averaged_fairness;
+    document.getElementById('thresholdAveragedInterpretation').innerHTML = averaged.interpretation;
+    document.getElementById('avgTprVal').innerHTML = `<span style="color:${metricSeverity(averaged.avg_tpr_gap)}">${averaged.avg_tpr_gap.toFixed(4)}</span>`;
+    document.getElementById('avgFprVal').innerHTML = `<span style="color:${metricSeverity(averaged.avg_fpr_gap)}">${averaged.avg_fpr_gap.toFixed(4)}</span>`;
 
-    const avgTprCol = av.avg_tpr_gap < 0.08 ? 'var(--success)' : av.avg_tpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)';
-    const avgFprCol = av.avg_fpr_gap < 0.08 ? 'var(--success)' : av.avg_fpr_gap < 0.15 ? 'var(--warning)' : 'var(--danger)';
+    const stability = thresholdData.fairness_stability_index;
+    document.getElementById('fairnessStabilityInterpretation').innerHTML = stability.interpretation;
+    document.getElementById('fsiTprVal').innerHTML = `<span style="color:${metricSeverity(stability.fsi_tpr)}">${stability.fsi_tpr.toFixed(4)}</span>`;
+    document.getElementById('fsiFprVal').innerHTML = `<span style="color:${metricSeverity(stability.fsi_fpr)}">${stability.fsi_fpr.toFixed(4)}</span>`;
 
-    document.getElementById('avgTprVal').innerHTML = `<span style="color:${avgTprCol}">${av.avg_tpr_gap.toFixed(4)}</span>`;
-    document.getElementById('avgFprVal').innerHTML = `<span style="color:${avgFprCol}">${av.avg_fpr_gap.toFixed(4)}</span>`;
-
-    // Stability
-    const st = td.fairness_stability_index;
-    document.getElementById('fairnessStabilityInterpretation').innerHTML = st.interpretation;
-
-    const fsiTprCol = st.fsi_tpr < 0.2 ? 'var(--success)' : st.fsi_tpr < 0.5 ? 'var(--warning)' : 'var(--danger)';
-    const fsiFprCol = st.fsi_fpr < 0.2 ? 'var(--success)' : st.fsi_fpr < 0.5 ? 'var(--warning)' : 'var(--danger)';
-
-    document.getElementById('fsiTprVal').innerHTML = `<span style="color:${fsiTprCol}">${st.fsi_tpr.toFixed(4)}</span>`;
-    document.getElementById('fsiFprVal').innerHTML = `<span style="color:${fsiFprCol}">${st.fsi_fpr.toFixed(4)}</span>`;
-
-    // Threshold chart carousel
-    const tNames = ['TPR Gap (Equal Opportunity)','FPR Gap (Equal Odds)','Accuracy Gap'];
-    let tHtml = '';
+    const names = ['TPR Gap (Equal Opportunity)', 'FPR Gap (Equal Odds)', 'Accuracy Gap'];
+    let html = '';
     for (let i = 0; i < 3; i++) {
-        const key = 'threshold_chart_' + i;
-        if (!vis[key]) continue;
-        const cls = i === 0 ? 'carousel-slide active' : 'carousel-slide';
-        tHtml += `<div class="${cls}"><img class="chart-img" src="data:image/png;base64,${vis[key]}" alt="${tNames[i]}"></div>`;
+        const key = `threshold_chart_${i}`;
+        if (!visualizations[key]) continue;
+        html += `<div class="${i === 0 ? 'carousel-slide active' : 'carousel-slide'}"><img class="chart-img" src="data:image/png;base64,${visualizations[key]}" alt="${names[i]}"></div>`;
     }
-    document.getElementById('threshSlides').innerHTML = tHtml;
+    document.getElementById('threshSlides').innerHTML = html;
     initCarousel('thresh', 3);
 
-    // Sweep table
-    let tBody = '';
-    td.threshold_sweep.forEach(row => {
-        const isCur = Math.abs(row.threshold - 0.5) < 0.01;
-        tBody += `<tr class="${isCur?'table-warning':''}">
-            <td><strong>${row.threshold.toFixed(2)}</strong>${isCur?' <span class="badge bg-warning">0.5</span>':''}</td>
-            <td>${row.TPR_gap.toFixed(4)}</td><td>${row.FPR_gap.toFixed(4)}</td>
-            <td>${row.Accuracy_gap.toFixed(4)}</td></tr>`;
+    let body = '';
+    thresholdData.threshold_sweep.forEach(row => {
+        const isCurrent = Math.abs(row.threshold - 0.5) < 0.01;
+        body += `<tr class="${isCurrent ? 'table-warning' : ''}">
+            <td><strong>${row.threshold.toFixed(2)}</strong>${isCurrent ? ' <span class="badge bg-warning">0.5</span>' : ''}</td>
+            <td>${row.TPR_gap.toFixed(4)}</td>
+            <td>${row.FPR_gap.toFixed(4)}</td>
+            <td>${row.Accuracy_gap.toFixed(4)}</td>
+        </tr>`;
     });
-    document.getElementById('thresholdSweepBody').innerHTML = tBody;
+    document.getElementById('thresholdSweepBody').innerHTML = body;
 }
 
-// ── Glossary ──
-function renderGlossary(glossary) {
-    // Order: General Performance, Fairness, Probability Distribution, Threshold Analysis
-    const orderedCategories = [
-        "General Performance Metrics",
-        "Fairness Metrics",
-        "Probability Distribution Metrics",
-        "Threshold Analysis Metrics"
+function displayAuditResults(data) {
+    const report = data.report;
+    document.getElementById('summaryRefGroup').textContent = report.reference_group;
+    const riskBadge = document.getElementById('summaryRiskBadge');
+    riskBadge.textContent = `${report.risk_assessment.level} RISK`;
+    riskBadge.className = `risk-badge ${report.risk_assessment.level.toLowerCase()}`;
+    document.getElementById('summaryRiskScore').textContent = report.risk_assessment.score.toFixed(4);
+    document.getElementById('summaryAssessment').textContent = report.comprehensive_summary.assessment;
+    document.getElementById('summaryExplanation').textContent = report.comprehensive_summary.explanation;
+
+    renderGroupTable(report.group_metrics, report.overall_metrics, report.reference_group);
+
+    const perfNames = [
+        'Accuracy by Group',
+        'True Positive Rate (Sensitivity)',
+        'False Positive Rate',
+        'False Negative Rate',
+        'AUROC by Group',
+        'Calibration: Predicted Probabilities vs Actual Prevalence'
+    ];
+    let perfHtml = '';
+    for (let i = 0; i < 6; i++) {
+        perfHtml += `<div class="${i === 0 ? 'carousel-slide active' : 'carousel-slide'}"><img class="chart-img" src="data:image/png;base64,${report.visualizations['perf_chart_' + i]}" alt="${perfNames[i]}"></div>`;
+    }
+    document.getElementById('perfSlides').innerHTML = perfHtml;
+    initCarousel('perf', 6);
+
+    renderFairness(report.fairness_metrics);
+    renderKsSummary(report.score_distribution.conditional_ks);
+    renderConfidenceCarousel('neg', report.visualizations.confidence_dist_negative, report.score_distribution.conditional_ks.negative_class, report.reference_group);
+    renderConfidenceCarousel('pos', report.visualizations.confidence_dist_positive, report.score_distribution.conditional_ks.positive_class, report.reference_group);
+    renderThresholdSection(report.threshold_analysis, report.visualizations);
+    renderGlossary(report.metric_glossary, 'glossaryCards');
+
+    document.getElementById('compareResultsSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+    setResultsMode('audit');
+    setTimeout(() => scrollToSection('summary'), 100);
+}
+
+function renderComparisonCounts(targetId, title, counts) {
+    document.getElementById(targetId).innerHTML = `<strong>${title}:</strong> ${counts.improved} improved, ${counts.degraded} degraded, ${counts.no_change} no change`;
+}
+
+function renderComparisonTable(containerId, rows) {
+    if (!rows || !rows.length) {
+        document.getElementById(containerId).innerHTML = '<p class="text-muted mb-0">No metrics available.</p>';
+        return;
+    }
+
+    const html = `<div class="table-responsive"><table class="table metric-table">
+        <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Baseline</th>
+                    <th>Debiased</th>
+                    <th>Change</th>
+                <th>Absolute Difference</th>
+                <th>Percent Change</th>
+                <th>Definition</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${rows.map(row => `
+                <tr>
+                    <td><strong>${row.metric}</strong></td>
+                    <td>${row.baseline}</td>
+                    <td>${row.debiased}</td>
+                    <td><span class="change-pill ${changePillClass(row.change)}">${row.change}</span></td>
+                    <td>${row.absolute_difference}</td>
+                    <td>${row.percent_change}</td>
+                    <td>${row.definition}</td>
+                </tr>
+            `).join('')}
+        </tbody>
+    </table></div>`;
+
+    document.getElementById(containerId).innerHTML = html;
+}
+
+function renderComparisonTopCards(topCards) {
+    const fairnessScore = topCards.fairness_score;
+    const worstCase = topCards.worst_case_disparity;
+    const overallDisparity = topCards.overall_disparity;
+    const improvement = topCards.biggest_improvement;
+    const regression = topCards.biggest_regression;
+
+    const cards = [
+        {
+            title: 'Fairness Score',
+            body: `${fairnessScore.baseline} → ${fairnessScore.debiased}`,
+            kicker: 'Lower is better',
+            color: metricSeverity(fairnessScore.debiased_value),
+        },
+        {
+            title: 'Worst-case Disparity',
+            body: `${worstCase.baseline} → ${worstCase.debiased}`,
+            kicker: 'Largest core gap',
+            color: metricSeverity(worstCase.debiased_value),
+        },
+        {
+            title: 'Overall Disparity (L2)',
+            body: `${overallDisparity.baseline} → ${overallDisparity.debiased}`,
+            kicker: 'Combined core gaps',
+            color: metricSeverity(overallDisparity.debiased_value),
+        },
+        {
+            title: 'Biggest Fairness Improvement',
+            body: improvement ? improvement.metric : 'None',
+            kicker: improvement ? improvement.absolute_difference : 'No fairness gains',
+            color: improvement ? 'var(--success)' : '#64748b',
+        },
+        {
+            title: 'Biggest Fairness Regression',
+            body: regression ? regression.metric : 'None',
+            kicker: regression ? regression.absolute_difference : 'No fairness regressions',
+            color: regression ? 'var(--danger)' : '#64748b',
+        }
     ];
 
-    let html = '';
-    orderedCategories.forEach(cat => {
-        if (!glossary[cat]) return;
-        const metrics = glossary[cat];
-        html += `<h5 class="mt-3 mb-2 text-primary">${cat}</h5>`;
-        for (const [name, d] of Object.entries(metrics)) {
-            html += `<div class="glossary-card">
-                <h6>${name}</h6>
-                ${d.formula?`<div class="formula">${d.formula}</div>`:''}
-                ${d.layman?`<p class="mt-2 mb-1"><strong>In plain English:</strong> ${d.layman}</p>`:''}
-                ${d.ideal?`<p class="mb-1"><strong>Ideal:</strong> ${d.ideal}</p>`:''}
-                ${d.fairness_meaning?`<p class="mb-1"><strong>Fairness meaning:</strong> ${d.fairness_meaning}</p>`:''}
-                ${d.interpretation?`<p class="mb-1"><strong>How to interpret:</strong> ${d.interpretation}</p>`:''}
-                ${d.what_it_means?`<p class="mb-1"><strong>What it means:</strong> ${d.what_it_means}</p>`:''}
-                ${d.example?`<div class="example"><strong>Example:</strong> ${d.example}</div>`:''}
-            </div>`;
-        }
-    });
-    document.getElementById('glossaryCards').innerHTML = html;
+    document.getElementById('compareFairnessTopCards').innerHTML = cards.map(card => `
+        <div class="scroll-card">
+            <h6>${card.title}</h6>
+            <div class="val" style="color:${card.color};font-size:1.2rem">${card.body}</div>
+            <small>${card.kicker}</small>
+        </div>
+    `).join('');
 }
+
+function renderSnapshot(containerId, snapshot) {
+    const metricEntries = Object.entries(snapshot).filter(([key]) => key !== 'label');
+    document.getElementById(containerId).innerHTML = `
+        <h4>${snapshot.label}</h4>
+        <div class="snapshot-metric-grid">
+            ${metricEntries.map(([, metric]) => `
+                <div class="snapshot-metric">
+                    <div class="label">${metric.label}</div>
+                    <div class="value">${metric.display}</div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function updateSummaryWinner(summary) {
+    const badge = document.getElementById('compareSummaryWinner');
+    if (summary.fairness_winner === 'Debiased') {
+        badge.className = 'comparison-badge good';
+        badge.textContent = 'Debiased wins on fairness';
+    } else if (summary.fairness_winner === 'Baseline') {
+        badge.className = 'comparison-badge bad';
+        badge.textContent = 'Baseline remains fairer';
+    } else {
+        badge.className = 'comparison-badge warn';
+        badge.textContent = 'Fairness tie';
+    }
+}
+
+function displayComparisonResults(data) {
+    latestComparisonRows = [
+        ...data.general_metrics.rows,
+        ...data.fairness_metrics.core_rows,
+        ...data.fairness_metrics.pairwise_rows,
+        ...data.fairness_metrics.threshold_rows,
+    ];
+
+    document.getElementById('compareSummaryBaselineScore').textContent = formatValue(data.summary.baseline_fairness_score);
+    document.getElementById('compareSummaryComparisonScore').textContent = formatValue(data.summary.debiased_fairness_score);
+    document.getElementById('compareSummaryDelta').textContent = `Δ Debiased - Baseline: ${formatSignedValue(data.summary.fairness_score_delta)}`;
+    document.getElementById('compareSummaryFairnessVerdict').textContent = data.summary.fairness_verdict;
+    document.getElementById('compareSummaryUtilityVerdict').textContent = `Utility verdict: ${data.summary.utility_verdict}`;
+    document.getElementById('compareNarrativeSummary').textContent = data.summary.narrative;
+    renderComparisonCounts('compareGeneralCounts', 'General metrics', data.summary.general_counts);
+    renderComparisonCounts('compareFairnessCounts', 'Fairness metrics', data.summary.fairness_counts);
+    updateSummaryWinner(data.summary);
+
+    document.getElementById('compareGeneralChart').src = `data:image/png;base64,${data.visualizations.general_chart}`;
+    document.getElementById('compareFairnessChart').src = `data:image/png;base64,${data.visualizations.fairness_chart}`;
+
+    renderComparisonTable('compareGeneralTable', data.general_metrics.rows);
+    renderComparisonTopCards(data.fairness_metrics.top_cards);
+    renderComparisonTable('compareFairnessCoreTable', data.fairness_metrics.core_rows);
+    renderComparisonTable('compareFairnessPairwiseTable', data.fairness_metrics.pairwise_rows);
+    renderComparisonTable('compareFairnessThresholdTable', data.fairness_metrics.threshold_rows);
+    renderSnapshot('baselineSnapshot', data.model_snapshots.baseline);
+    renderSnapshot('debiasedSnapshot', data.model_snapshots.debiased);
+    renderGlossary(data.metric_glossary, 'compareGlossaryCards', ['General Metrics', 'Fairness Metrics']);
+
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('compareResultsSection').style.display = 'block';
+    setResultsMode('compare');
+    setTimeout(() => scrollToSection('summary'), 100);
+}
+
+function escapeCsvCell(value) {
+    const str = value == null ? '' : String(value);
+    if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+    return str;
+}
+
+function downloadComparisonCsv() {
+    if (!latestComparisonRows.length) return;
+    const headers = ['Category', 'Metric', 'Baseline', 'Debiased', 'Change', 'Absolute Difference', 'Percent Change', 'Definition'];
+    const lines = [headers.join(',')];
+    latestComparisonRows.forEach(row => {
+        lines.push([
+            row.category,
+            row.metric,
+            row.baseline,
+            row.debiased,
+            row.change,
+            row.absolute_difference,
+            row.percent_change,
+            row.definition,
+        ].map(escapeCsvCell).join(','));
+    });
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'dashboard_baseline_vs_debiased.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+analyzeBtn.addEventListener('click', async () => {
+    const protectedAttr = document.getElementById('protectedAttr').value;
+    const fd = new FormData();
+
+    if (currentMode === 'audit') {
+        if (!selectedFiles.single) return;
+        fd.append('file', selectedFiles.single);
+        fd.append('protected_attribute', protectedAttr);
+    } else {
+        if (!selectedFiles.baseline || !selectedFiles.debiased) return;
+        fd.append('baseline_file', selectedFiles.baseline);
+        fd.append('debiased_file', selectedFiles.debiased);
+        fd.append('protected_attribute', protectedAttr);
+    }
+
+    setLoadingState(currentMode);
+    loadingSpinner.style.display = 'block';
+    clearResults();
+
+    try {
+        const routeName = currentMode === 'audit' ? 'audit' : 'compare';
+        const { data } = await submitRequest(fd, routeName);
+        if (!data.success) {
+            alert('Error: ' + (data.error || 'Unknown server error'));
+            return;
+        }
+
+        if (currentMode === 'audit') {
+            displayAuditResults(data);
+        } else {
+            displayComparisonResults(data);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message + '. Make sure the Flask app is running on http://127.0.0.1:5000 or http://127.0.0.1:5050.');
+    } finally {
+        loadingSpinner.style.display = 'none';
+    }
+});
+
+modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+});
+
+bindUpload('dropZone', 'csvFile', 'single', 'fileInfo', 'fileName', 'fileSize');
+bindUpload('baselineDropZone', 'baselineCsvFile', 'baseline', 'baselineFileInfo', 'baselineFileName', 'baselineFileSize');
+bindUpload('debiasedDropZone', 'debiasedCsvFile', 'debiased', 'debiasedFileInfo', 'debiasedFileName', 'debiasedFileSize');
+
+document.getElementById('downloadComparisonBtn').addEventListener('click', downloadComparisonCsv);
+
+setMode('audit');
 </script>
 </body>
 </html>
