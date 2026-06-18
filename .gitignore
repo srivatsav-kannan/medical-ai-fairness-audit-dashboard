@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environments
+.venv/
+venv/
+env/
+
+# IDE/system files
+.idea/
+.DS_Store
+.vscode/
+
+# Local output/data
+uploads/
+outputs/
+*.csv
+*.png
+*.jpg
+*.pdf
+
+# Keep source template files tracked even though generated plots are ignored.
+!templates/
+!templates/index.html

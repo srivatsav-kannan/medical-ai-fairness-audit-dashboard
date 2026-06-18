@@ -1,3 +1,5 @@
+"""Flask backend for the Medical AI Fairness Auditor dashboard."""
+
 import os
 from math import comb
 import numpy as np
@@ -8,14 +10,19 @@ from flask import Flask, request, jsonify, render_template
 from flask_cors import CORS
 import io
 import base64
+
+os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
+os.environ.setdefault("XDG_CACHE_HOME", "/tmp")
+os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+
 import matplotlib
 
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import seaborn as sns
 
 app = Flask(__name__)
 CORS(app)
+app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("FAIRNESS_AUDIT_MAX_UPLOAD_MB", "25")) * 1024 * 1024
 
 
 if hasattr(np, "trapezoid"):
@@ -24,6 +31,7 @@ else:
     TRAPEZOID = np.trapz
 
 
+REQUIRED_AUDIT_COLUMNS = ["y_true", "y_pred", "y_prob"]
 GENERAL_CATEGORY = "General Metrics"
 FAIRNESS_CATEGORY = "Fairness Metrics"
 COMPARISON_SUMMARY_CATEGORY = "Comparison Summary"
@@ -154,9 +162,7 @@ COMPARISON_FAIRNESS_THRESHOLD_IDS = [
 
 
 class EnhancedFairnessAuditor:
-    """
-    Comprehensive fairness auditor with all standard metrics and threshold-aware analysis
-    """
+    """Compute single-model fairness audit metrics and visualizations."""
 
     CORE_GAP_NAMES = [
         "TPR Gap (Equal Opportunity)",
@@ -1199,6 +1205,8 @@ class EnhancedFairnessAuditor:
 
 
 class DashboardDebiasedComparison:
+    """Compare baseline and debiased audit CSVs with paired rows."""
+
     COMPARE_ROW_TYPE = "metric"
     FAIRNESS_TIE_THRESHOLD = 0.001
     SIGNIFICANCE_BOOTSTRAP_RESAMPLES = 2000
@@ -2193,6 +2201,24 @@ def _validate_required_columns(df, required_cols, file_label):
             raise ValueError(f"{file_label} is missing required column: {col}")
 
 
+def _resolve_protected_column(df, protected_col, required_cols):
+    """Use the requested protected column, or infer it when exactly one candidate exists."""
+
+    protected_col = (protected_col or "race").strip() or "race"
+    if protected_col in df.columns:
+        return protected_col
+
+    candidate_cols = [col for col in df.columns if col not in required_cols]
+    if len(candidate_cols) == 1:
+        return candidate_cols[0]
+
+    raise KeyError(
+        f"Protected attribute column '{protected_col}' not found. "
+        f"Available columns: {list(df.columns)}. "
+        f"Candidate protected attributes: {candidate_cols}"
+    )
+
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -2207,22 +2233,8 @@ def audit():
         file = request.files['file']
         protected_col = request.form.get('protected_attribute', 'race')
         df = pd.read_csv(file)
-        required_cols = ['y_true', 'y_pred', 'y_prob']
-
-        for col in required_cols:
-            if col not in df.columns:
-                return jsonify({"error": f"Missing required column: {col}"}), 400
-
-        if protected_col not in df.columns:
-            candidate_cols = [col for col in df.columns if col not in required_cols]
-            if len(candidate_cols) == 1:
-                protected_col = candidate_cols[0]
-            else:
-                return jsonify({
-                    "error": f"Protected attribute column '{protected_col}' not found",
-                    "available_columns": list(df.columns),
-                    "candidate_protected_attributes": candidate_cols
-                }), 400
+        _validate_required_columns(df, REQUIRED_AUDIT_COLUMNS, "Audit CSV")
+        protected_col = _resolve_protected_column(df, protected_col, REQUIRED_AUDIT_COLUMNS)
 
         auditor = EnhancedFairnessAuditor(
             y_true=df['y_true'], y_pred=df['y_pred'],
@@ -2238,9 +2250,11 @@ def audit():
                 "protected_attribute": protected_col
             }
         })
+    except (ValueError, KeyError) as e:
+        return jsonify({"error": str(e)}), 400
     except Exception as e:
         import traceback
-        print("Failure")
+        app.logger.exception("Audit request failed")
         return jsonify({"error": str(e), "traceback": traceback.format_exc()}), 500
 
 
@@ -2258,9 +2272,8 @@ def compare():
 
         baseline_df = pd.read_csv(baseline_file)
         debiased_df = pd.read_csv(debiased_file)
-        required_cols = ['y_true', 'y_pred', 'y_prob']
-        _validate_required_columns(baseline_df, required_cols, "Baseline CSV")
-        _validate_required_columns(debiased_df, required_cols, "Debiased CSV")
+        _validate_required_columns(baseline_df, REQUIRED_AUDIT_COLUMNS, "Baseline CSV")
+        _validate_required_columns(debiased_df, REQUIRED_AUDIT_COLUMNS, "Debiased CSV")
 
         comparator = DashboardDebiasedComparison(
             baseline_df=baseline_df,
@@ -2287,4 +2300,5 @@ def compare():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port=int(os.environ.get("FAIRNESS_AUDIT_PORT", "5000")))
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug, port=int(os.environ.get("FAIRNESS_AUDIT_PORT", "5000")))
