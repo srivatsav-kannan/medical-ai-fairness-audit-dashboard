@@ -1,4 +1,4 @@
-# Medical AI Fairness System
+# Medical AI Fairness Audit System
 
 Medical AI Fairness Auditor is a Flask dashboard for auditing subgroup fairness in binary medical AI model predictions. It supports both single-model audits and baseline-vs-debiased comparisons from CSV files.
 
