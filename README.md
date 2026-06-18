@@ -51,30 +51,6 @@ To enable Flask debug mode locally:
 FLASK_DEBUG=1 python app.py
 ```
 
-## Deployment
-
-This app is not a static site. It uses a Python/Flask backend for CSV parsing, metric computation, statistical tests, and chart generation. Because of that, it cannot be hosted on GitHub Pages as-is.
-
-Recommended hosting options:
-
-- Render or Railway for the simplest public Flask deployment.
-- Fly.io or Google Cloud Run for more control.
-- Netlify only if the Flask backend is converted into serverless functions or deployed separately as an API.
-
-The included `Procfile` runs the app with Gunicorn:
-
-```bash
-web: gunicorn wsgi:app
-```
-
-## Environment Variables
-
-| Variable | Default | Description |
-|---|---:|---|
-| `FAIRNESS_AUDIT_PORT` | `5000` | Local Flask port |
-| `FAIRNESS_AUDIT_MAX_UPLOAD_MB` | `25` | Maximum CSV upload size |
-| `FLASK_DEBUG` | `0` | Set to `1` for local debug mode |
-
 ## Notes
 
 - Uploaded CSVs are processed in memory and are not written to disk by the app.
