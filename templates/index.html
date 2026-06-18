@@ -236,7 +236,7 @@
         /* ── Summary section specific styles ── */
         .summary-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
             gap: 1.5rem;
             margin: 1.5rem 0;
         }
@@ -406,8 +406,50 @@
             margin-top: 0.85rem;
         }
 
+        .significance-metric-list {
+            display: grid;
+            gap: 0.65rem;
+            margin-top: 1rem;
+        }
+
+        .significance-metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.8rem;
+            padding: 0.7rem 0.8rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        }
+
+        .significance-metric-label {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--medical-blue);
+            margin-bottom: 0.2rem;
+        }
+
+        .significance-metric-meta {
+            font-size: 0.82rem;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        .significance-status {
+            white-space: nowrap;
+            align-self: center;
+        }
+
         .compare-table-section {
             margin-top: 1.5rem;
+        }
+
+        .subsection-intro {
+            color: #64748b;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            margin-bottom: 0.9rem;
         }
 
         .compare-table-section h5 {
@@ -626,6 +668,17 @@
                     </div>
                 </div>
 
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-vector-square"></i></div>
+                        <h4>Core Disparities</h4>
+                    </div>
+                    <div class="text-center">
+                        <h2 class="mt-2 metric-value" id="summaryOverallDisparity">--</h2>
+                        <p class="text-muted mb-0" style="font-size:0.85rem">Combined burden across the core fairness gaps</p>
+                    </div>
+                </div>
+
                 <!-- Fairness Characteristics -->
                 <div class="summary-box">
                     <div class="summary-box-header">
@@ -695,8 +748,29 @@
         <div class="metric-card" id="probability">
             <h3><i class="fas fa-chart-area"></i>Probability Distribution Analysis</h3>
 
+            <div class="mt-2">
+                <h5 class="mb-2"><i class="fas fa-bullseye me-2"></i>Calibration Analysis</h5>
+                <p class="subsection-intro">These reliability diagrams check whether predicted probabilities match observed outcome frequencies. Curves below the diagonal indicate overestimation of risk, while curves above it indicate underestimation.</p>
+                <div class="chart-container">
+                    <img class="chart-img" id="overallCalibrationCurve" alt="Overall calibration curve">
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <h5 class="mb-2"><i class="fas fa-people-group me-2"></i>Group Calibration Curves</h5>
+                <p class="subsection-intro">Review each protected group separately to see where reliability differs across subpopulations.</p>
+                <div class="carousel-wrapper" id="calibrationCarousel">
+                    <div id="calibrationSlides"></div>
+                    <div class="carousel-controls">
+                        <button class="carousel-btn" id="calibrationPrev" onclick="carousel('calibration',-1)"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <span class="carousel-indicator"><span id="calibrationCur">1</span> / <span id="calibrationTotal">1</span></span>
+                        <button class="carousel-btn" id="calibrationNext" onclick="carousel('calibration',1)">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Conditional KS summary -->
-            <div id="conditionalKsSummary"></div>
+            <div id="conditionalKsSummary" class="mt-4"></div>
 
             <div class="metric-grid mt-3">
                 <div class="metric-box">
@@ -854,12 +928,37 @@
 
                 <div class="summary-box">
                     <div class="summary-box-header">
-                        <div class="summary-box-icon"><i class="fas fa-clipboard-list"></i></div>
-                        <h4>Verdict</h4>
+                        <div class="summary-box-icon"><i class="fas fa-vector-square"></i></div>
+                        <h4>Core Disparities</h4>
                     </div>
-                    <div class="summary-assessment" id="compareSummaryFairnessVerdict">--</div>
-                    <p class="comparison-kicker mb-2" id="compareSummaryUtilityVerdict">--</p>
-                    <p class="comparison-kicker mb-0">This verdict is anchored on Fairness Score first, then utility movement in accuracy, AUROC, and Brier score.</p>
+                    <div class="comparison-mini-label">Lower is better</div>
+                    <div class="comparison-score-grid">
+                        <div>
+                            <div class="comparison-mini-label">Baseline</div>
+                            <div class="metric-value" id="compareSummaryBaselineL2">--</div>
+                        </div>
+                        <div>
+                            <div class="comparison-mini-label">Debiased</div>
+                            <div class="metric-value" id="compareSummaryDebiasedL2">--</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+                        <div class="comparison-delta" id="compareSummaryL2Delta">Δ --</div>
+                        <div class="comparison-badge" id="compareSummaryL2Change">--</div>
+                    </div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-wave-square"></i></div>
+                        <h4>Performance Significance</h4>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="comparison-kicker mt-0 mb-0" id="compareSummaryPerformanceHeadline">--</div>
+                        <div class="comparison-badge" id="compareSummaryPerformanceCategory">--</div>
+                    </div>
+                    <div class="significance-metric-list" id="compareSummaryPerformanceMetrics">--</div>
+                    <p class="comparison-kicker mb-0" id="compareSummaryPerformanceDetails">Based on paired tests for Accuracy, AUROC, and Brier.</p>
                 </div>
 
                 <div class="summary-box">
@@ -869,6 +968,15 @@
                     </div>
                     <div class="comparison-kicker" id="compareGeneralCounts">--</div>
                     <div class="comparison-kicker" id="compareFairnessCounts">--</div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-box-header">
+                        <div class="summary-box-icon"><i class="fas fa-clipboard-list"></i></div>
+                        <h4>Verdict</h4>
+                    </div>
+                    <div class="summary-assessment" id="compareSummaryFairnessVerdict">--</div>
+                    <p class="comparison-kicker mb-2" id="compareSummaryVerdictContext">--</p>
                 </div>
             </div>
             <div class="info-box mt-3" id="compareNarrativeSummary">--</div>
@@ -1181,6 +1289,12 @@ function formatSignedValue(value) {
     return `${sign}${Number(value).toFixed(4)}`;
 }
 
+function formatPValue(value) {
+    if (value === null || value === undefined || Number.isNaN(value)) return 'N/A';
+    if (Number(value) < 0.0001) return '< 0.0001';
+    return Number(value).toFixed(4);
+}
+
 function changePillClass(change) {
     if (change.includes('Improved')) return 'improved';
     if (change.includes('Degraded')) return 'degraded';
@@ -1308,6 +1422,26 @@ function renderKsSummary(ks) {
     document.getElementById('ksNegativeVal').innerHTML = `<span style="color:${metricSeverity(summary.max_ks_negative_class)}">${summary.max_ks_negative_class.toFixed(4)}</span>`;
 }
 
+function renderCalibrationSection(overallChart, groupCharts) {
+    document.getElementById('overallCalibrationCurve').src = `data:image/png;base64,${overallChart}`;
+
+    if (!groupCharts || typeof groupCharts !== 'object' || !Object.keys(groupCharts).length) {
+        document.getElementById('calibrationSlides').innerHTML = '<div class="carousel-slide active"><p class="text-muted mb-0">No group calibration curves available.</p></div>';
+        initCarousel('calibration', 1);
+        return;
+    }
+
+    const groups = Object.keys(groupCharts);
+    document.getElementById('calibrationSlides').innerHTML = groups.map((group, idx) => `
+        <div class="${idx === 0 ? 'carousel-slide active' : 'carousel-slide'}">
+            <div class="chart-container">
+                <img class="chart-img" src="data:image/png;base64,${groupCharts[group]}" alt="Calibration curve for ${group}">
+            </div>
+        </div>
+    `).join('');
+    initCarousel('calibration', groups.length);
+}
+
 function renderConfidenceCarousel(id, charts, ksArr, refGroup) {
     if (!charts || typeof charts !== 'object' || !Object.keys(charts).length) {
         document.getElementById(id + 'Slides').innerHTML = '<div class="carousel-slide active"><p class="text-muted mb-0">No comparisons available.</p></div>';
@@ -1382,6 +1516,7 @@ function displayAuditResults(data) {
     riskBadge.textContent = `${report.risk_assessment.level} RISK`;
     riskBadge.className = `risk-badge ${report.risk_assessment.level.toLowerCase()}`;
     document.getElementById('summaryRiskScore').textContent = report.risk_assessment.score.toFixed(4);
+    document.getElementById('summaryOverallDisparity').textContent = formatValue(report.disparity_norms['Overall disparity (L2)']);
     document.getElementById('summaryAssessment').textContent = report.comprehensive_summary.assessment;
     document.getElementById('summaryExplanation').textContent = report.comprehensive_summary.explanation;
 
@@ -1403,6 +1538,7 @@ function displayAuditResults(data) {
     initCarousel('perf', 6);
 
     renderFairness(report.fairness_metrics);
+    renderCalibrationSection(report.visualizations.calibration_curve_overall, report.visualizations.calibration_curve_by_group);
     renderKsSummary(report.score_distribution.conditional_ks);
     renderConfidenceCarousel('neg', report.visualizations.confidence_dist_negative, report.score_distribution.conditional_ks.negative_class, report.reference_group);
     renderConfidenceCarousel('pos', report.visualizations.confidence_dist_positive, report.score_distribution.conditional_ks.positive_class, report.reference_group);
@@ -1457,8 +1593,8 @@ function renderComparisonTable(containerId, rows) {
 
 function renderComparisonTopCards(topCards) {
     const fairnessScore = topCards.fairness_score;
-    const worstCase = topCards.worst_case_disparity;
     const overallDisparity = topCards.overall_disparity;
+    const worstCase = topCards.worst_case_disparity;
     const improvement = topCards.biggest_improvement;
     const regression = topCards.biggest_regression;
 
@@ -1470,16 +1606,16 @@ function renderComparisonTopCards(topCards) {
             color: metricSeverity(fairnessScore.debiased_value),
         },
         {
+            title: 'Core Disparities',
+            body: `${overallDisparity.baseline} → ${overallDisparity.debiased}`,
+            kicker: 'Combined burden across the core fairness gaps',
+            color: metricSeverity(overallDisparity.debiased_value),
+        },
+        {
             title: 'Worst-case Disparity',
             body: `${worstCase.baseline} → ${worstCase.debiased}`,
             kicker: 'Largest core gap',
             color: metricSeverity(worstCase.debiased_value),
-        },
-        {
-            title: 'Overall Disparity (L2)',
-            body: `${overallDisparity.baseline} → ${overallDisparity.debiased}`,
-            kicker: 'Combined core gaps',
-            color: metricSeverity(overallDisparity.debiased_value),
         },
         {
             title: 'Biggest Fairness Improvement',
@@ -1519,6 +1655,58 @@ function renderSnapshot(containerId, snapshot) {
     `;
 }
 
+function performanceCategoryBadgeClass(category) {
+    if (category === 'Improved') return 'comparison-badge good';
+    if (category === 'Severe') return 'comparison-badge bad';
+    if (category === 'Marginal') return 'comparison-badge warn';
+    return 'comparison-badge good';
+}
+
+function performanceStatusBadgeClass(status) {
+    if (status === 'Improved') return 'comparison-badge good significance-status';
+    if (status === 'Significant') return 'comparison-badge bad significance-status';
+    if (status === 'Marginal') return 'comparison-badge warn significance-status';
+    return 'comparison-badge good significance-status';
+}
+
+function renderPerformanceSignificance(significance) {
+    const categoryBadge = document.getElementById('compareSummaryPerformanceCategory');
+    categoryBadge.className = performanceCategoryBadgeClass(significance.category);
+    categoryBadge.textContent = significance.category;
+
+    document.getElementById('compareSummaryPerformanceHeadline').textContent = significance.headline;
+    document.getElementById('compareSummaryPerformanceDetails').textContent = significance.details;
+
+    if (significance.category === 'Improved') {
+        const improvedMetrics = significance.metrics.filter(metric => metric.direction === 'improved');
+        document.getElementById('compareSummaryPerformanceMetrics').innerHTML = improvedMetrics.map(metric => `
+            <div class="significance-metric-row">
+                <div>
+                    <div class="significance-metric-label">${metric.label}</div>
+                    <div class="significance-metric-meta">
+                        Δ Debiased - Baseline: ${formatSignedValue(metric.delta)}
+                    </div>
+                </div>
+                <div class="${performanceStatusBadgeClass('Improved')}">Improved</div>
+            </div>
+        `).join('');
+        return;
+    }
+
+    document.getElementById('compareSummaryPerformanceMetrics').innerHTML = significance.metrics.map(metric => `
+        <div class="significance-metric-row">
+            <div>
+                <div class="significance-metric-label">${metric.label}</div>
+                <div class="significance-metric-meta">
+                    Δ Debiased - Baseline: ${formatSignedValue(metric.delta)}<br>
+                    p-value: ${formatPValue(metric.p_value)}
+                </div>
+            </div>
+            <div class="${performanceStatusBadgeClass(metric.status)}">${metric.status}</div>
+        </div>
+    `).join('');
+}
+
 function updateSummaryWinner(summary) {
     const badge = document.getElementById('compareSummaryWinner');
     if (summary.fairness_winner === 'Debiased') {
@@ -1530,6 +1718,18 @@ function updateSummaryWinner(summary) {
     } else {
         badge.className = 'comparison-badge warn';
         badge.textContent = 'Fairness tie';
+    }
+
+    const l2Badge = document.getElementById('compareSummaryL2Change');
+    if (summary.overall_disparity_l2_change === '✅ Improved') {
+        l2Badge.className = 'comparison-badge good';
+        l2Badge.textContent = 'Core disparities improved';
+    } else if (summary.overall_disparity_l2_change === '❌ Degraded') {
+        l2Badge.className = 'comparison-badge bad';
+        l2Badge.textContent = 'Core disparities worsened';
+    } else {
+        l2Badge.className = 'comparison-badge warn';
+        l2Badge.textContent = 'Core disparities unchanged';
     }
 }
 
@@ -1544,11 +1744,15 @@ function displayComparisonResults(data) {
     document.getElementById('compareSummaryBaselineScore').textContent = formatValue(data.summary.baseline_fairness_score);
     document.getElementById('compareSummaryComparisonScore').textContent = formatValue(data.summary.debiased_fairness_score);
     document.getElementById('compareSummaryDelta').textContent = `Δ Debiased - Baseline: ${formatSignedValue(data.summary.fairness_score_delta)}`;
+    document.getElementById('compareSummaryBaselineL2').textContent = formatValue(data.summary.baseline_overall_disparity_l2);
+    document.getElementById('compareSummaryDebiasedL2').textContent = formatValue(data.summary.debiased_overall_disparity_l2);
+    document.getElementById('compareSummaryL2Delta').textContent = `Δ Debiased - Baseline: ${formatSignedValue(data.summary.overall_disparity_l2_delta)}`;
     document.getElementById('compareSummaryFairnessVerdict').textContent = data.summary.fairness_verdict;
-    document.getElementById('compareSummaryUtilityVerdict').textContent = `Utility verdict: ${data.summary.utility_verdict}`;
+    document.getElementById('compareSummaryVerdictContext').textContent = data.summary.verdict_context;
     document.getElementById('compareNarrativeSummary').textContent = data.summary.narrative;
     renderComparisonCounts('compareGeneralCounts', 'General metrics', data.summary.general_counts);
     renderComparisonCounts('compareFairnessCounts', 'Fairness metrics', data.summary.fairness_counts);
+    renderPerformanceSignificance(data.summary.performance_significance);
     updateSummaryWinner(data.summary);
 
     document.getElementById('compareGeneralChart').src = `data:image/png;base64,${data.visualizations.general_chart}`;
@@ -1561,7 +1765,7 @@ function displayComparisonResults(data) {
     renderComparisonTable('compareFairnessThresholdTable', data.fairness_metrics.threshold_rows);
     renderSnapshot('baselineSnapshot', data.model_snapshots.baseline);
     renderSnapshot('debiasedSnapshot', data.model_snapshots.debiased);
-    renderGlossary(data.metric_glossary, 'compareGlossaryCards', ['General Metrics', 'Fairness Metrics']);
+    renderGlossary(data.metric_glossary, 'compareGlossaryCards', ['General Metrics', 'Fairness Metrics', 'Comparison Summary']);
 
     document.getElementById('resultsSection').style.display = 'none';
     document.getElementById('compareResultsSection').style.display = 'block';

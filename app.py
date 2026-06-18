@@ -1,4 +1,5 @@
 import os
+from math import comb
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, brier_score_loss
@@ -25,6 +26,8 @@ else:
 
 GENERAL_CATEGORY = "General Metrics"
 FAIRNESS_CATEGORY = "Fairness Metrics"
+COMPARISON_SUMMARY_CATEGORY = "Comparison Summary"
+CORE_DISPARITIES_DISPLAY_NAME = "Core Disparities"
 
 COMPARISON_METRIC_DEFINITIONS = {
     "overall_accuracy": ("Overall Accuracy", GENERAL_CATEGORY, "higher", "Proportion of correct predictions across all samples"),
@@ -37,6 +40,7 @@ COMPARISON_METRIC_DEFINITIONS = {
     "overall_brier": ("Overall Brier Score", GENERAL_CATEGORY, "lower", "Mean squared difference between predicted probabilities and outcomes (lower = better calibration)"),
     "overall_error_rate": ("Overall Error Rate", GENERAL_CATEGORY, "lower", "Overall proportion of incorrect predictions"),
     "fairness_score": ("Fairness Score", FAIRNESS_CATEGORY, "lower", "Normalized fairness score in [0,1], where 0 is best and larger values indicate more unfairness across bounded comparison metrics"),
+    "overall_disparity_l2": (CORE_DISPARITIES_DISPLAY_NAME, FAIRNESS_CATEGORY, "lower", "Combined burden across the core fairness gaps"),
     "tpr_gap": ("TPR Gap (Equal Opportunity)", FAIRNESS_CATEGORY, "lower", "Maximum difference in detection rates between groups"),
     "fpr_gap": ("FPR Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in false alarm rates between groups"),
     "fnr_gap": ("FNR Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in miss rates between groups"),
@@ -48,7 +52,6 @@ COMPARISON_METRIC_DEFINITIONS = {
     "error_rate_gap": ("Error Rate Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in total error rate between groups"),
     "error_asymmetry_gap": ("Error Asymmetry Gap", FAIRNESS_CATEGORY, "lower", "Maximum difference in false-negative vs false-positive imbalance between groups"),
     "worst_case_disparity_linf": ("Worst-case disparity (L∞)", FAIRNESS_CATEGORY, "lower", "Largest disparity among the core group gaps"),
-    "overall_disparity_l2": ("Overall disparity (L2)", FAIRNESS_CATEGORY, "lower", "Combined magnitude of the core disparity gaps"),
     "max_eod": ("Max EOD (Equal Opportunity Difference)", FAIRNESS_CATEGORY, "lower", "Largest equal opportunity difference versus the reference group"),
     "max_error_rate_diff": ("Max Error Rate Difference", FAIRNESS_CATEGORY, "lower", "Largest total error-rate difference versus the reference group"),
     "max_error_asymmetry_diff": ("Max Error Asymmetry Difference", FAIRNESS_CATEGORY, "lower", "Largest miss-vs-false-alarm imbalance difference versus the reference group"),
@@ -63,7 +66,23 @@ COMPARISON_METRIC_DEFINITIONS = {
 }
 
 COMPARISON_METRIC_ORDER = {metric_id: index for index, metric_id in enumerate(COMPARISON_METRIC_DEFINITIONS.keys())}
-COMPARISON_METRIC_ORDER["fairness_score"] = -1
+COMPARISON_METRIC_ORDER["fairness_score"] = -2
+COMPARISON_METRIC_ORDER["overall_disparity_l2"] = -1
+
+COMPARISON_CORE_GAP_IDS = [
+    "tpr_gap",
+    "fpr_gap",
+    "fnr_gap",
+    "accuracy_gap",
+    "calibration_gap_brier",
+    "precision_gap",
+    "tnr_gap",
+    "auc_gap",
+    "error_rate_gap",
+    "error_asymmetry_gap",
+]
+
+COMPARISON_CORE_GAP_NORMALIZER_L2 = float(np.sqrt(13.0))
 
 COMPARISON_FAIRNESS_SCORE_NORMALIZERS = {
     "tpr_gap": 1.0,
@@ -76,8 +95,8 @@ COMPARISON_FAIRNESS_SCORE_NORMALIZERS = {
     "auc_gap": 1.0,
     "error_rate_gap": 1.0,
     "error_asymmetry_gap": 2.0,
-    "worst_case_disparity_linf": 1.0,
-    "overall_disparity_l2": 2.0,
+    "worst_case_disparity_linf": 2.0,
+    "overall_disparity_l2": COMPARISON_CORE_GAP_NORMALIZER_L2,
     "max_eod": 1.0,
     "max_error_rate_diff": 1.0,
     "max_error_asymmetry_diff": 2.0,
@@ -102,6 +121,8 @@ COMPARISON_GENERAL_METRIC_IDS = [
 
 COMPARISON_FAIRNESS_CORE_IDS = [
     "fairness_score",
+    "overall_disparity_l2",
+    "worst_case_disparity_linf",
     "tpr_gap",
     "fpr_gap",
     "fnr_gap",
@@ -112,8 +133,6 @@ COMPARISON_FAIRNESS_CORE_IDS = [
     "auc_gap",
     "error_rate_gap",
     "error_asymmetry_gap",
-    "worst_case_disparity_linf",
-    "overall_disparity_l2",
 ]
 
 COMPARISON_FAIRNESS_PAIRWISE_IDS = [
@@ -139,15 +158,33 @@ class EnhancedFairnessAuditor:
     Comprehensive fairness auditor with all standard metrics and threshold-aware analysis
     """
 
+    CORE_GAP_NAMES = [
+        "TPR Gap (Equal Opportunity)",
+        "FPR Gap",
+        "FNR Gap",
+        "Accuracy Gap",
+        "Calibration Gap (Brier)",
+        "Precision Gap",
+        "TNR Gap",
+        "AUROC Gap",
+        "Error Rate Gap",
+        "Error Asymmetry Gap",
+    ]
+    CORE_GAP_L2_NORMALIZER = float(np.sqrt(13.0))
+
     FAIRNESS_SCORE_NORMALIZERS = {
         "TPR Gap (Equal Opportunity)": 1.0,
         "FPR Gap": 1.0,
+        "FNR Gap": 1.0,
         "Accuracy Gap": 1.0,
         "Calibration Gap (Brier)": 1.0,
+        "Precision Gap": 1.0,
+        "TNR Gap": 1.0,
+        "AUROC Gap": 1.0,
         "Error Rate Gap": 1.0,
         "Error Asymmetry Gap": 2.0,
-        "Worst-case disparity (L∞)": 1.0,
-        "Overall disparity (L2)": 2.0,
+        "Worst-case disparity (L∞)": 2.0,
+        "Overall disparity (L2)": CORE_GAP_L2_NORMALIZER,
         "EOD (Equal Opportunity Difference)": 1.0,
         "Error Rate Difference": 1.0,
         "Error Asymmetry Difference": 2.0,
@@ -266,17 +303,16 @@ class EnhancedFairnessAuditor:
         gaps = {
             "TPR Gap (Equal Opportunity)": df["recall_tpr"].max() - df["recall_tpr"].min(),
             "FPR Gap": df["fpr"].max() - df["fpr"].min(),
+            "FNR Gap": df["fnr"].max() - df["fnr"].min(),
             "Accuracy Gap": df["accuracy"].max() - df["accuracy"].min(),
             "Calibration Gap (Brier)": df["brier"].max() - df["brier"].min(),
+            "Precision Gap": df["precision"].max() - df["precision"].min(),
+            "TNR Gap": df["tnr"].max() - df["tnr"].min(),
+            "AUROC Gap": df["auc"].max() - df["auc"].min(),
             "Error Rate Gap": df["error_rate"].max() - df["error_rate"].min(),
             "Error Asymmetry Gap": df["error_asymmetry"].max() - df["error_asymmetry"].min(),
         }
-        gaps_array = np.array([
-            gaps["TPR Gap (Equal Opportunity)"],
-            gaps["FPR Gap"],
-            gaps["Accuracy Gap"],
-            gaps["Calibration Gap (Brier)"],
-        ])
+        gaps_array = np.array([gaps[name] for name in self.CORE_GAP_NAMES], dtype=float)
         norms = {
             "Worst-case disparity (L∞)": np.nanmax(gaps_array),
             "Overall disparity (L2)": np.sqrt(np.nansum(gaps_array ** 2)),
@@ -291,8 +327,12 @@ class EnhancedFairnessAuditor:
         metric_values = {
             "TPR Gap (Equal Opportunity)": gaps.get("TPR Gap (Equal Opportunity)", np.nan),
             "FPR Gap": gaps.get("FPR Gap", np.nan),
+            "FNR Gap": gaps.get("FNR Gap", np.nan),
             "Accuracy Gap": gaps.get("Accuracy Gap", np.nan),
             "Calibration Gap (Brier)": gaps.get("Calibration Gap (Brier)", np.nan),
+            "Precision Gap": gaps.get("Precision Gap", np.nan),
+            "TNR Gap": gaps.get("TNR Gap", np.nan),
+            "AUROC Gap": gaps.get("AUROC Gap", np.nan),
             "Error Rate Gap": gaps.get("Error Rate Gap", np.nan),
             "Error Asymmetry Gap": gaps.get("Error Asymmetry Gap", np.nan),
             "Worst-case disparity (L∞)": norms.get("Worst-case disparity (L∞)", np.nan),
@@ -534,6 +574,9 @@ class EnhancedFairnessAuditor:
 
         summary_parts.append(
             f"Fairness score is {fairness_score:.4f} where lower is better and 0 is ideal."
+        )
+        summary_parts.append(
+            f"{CORE_DISPARITIES_DISPLAY_NAME} is {norms['Overall disparity (L2)']:.4f}, combining the full core gap set across TPR, FPR, FNR, accuracy, calibration, precision, specificity, AUROC, total error rate, and error asymmetry."
         )
 
         summary_parts.append(
@@ -792,8 +835,130 @@ class EnhancedFairnessAuditor:
         # ── Pairwise confidence distributions ──
         visualizations['confidence_dist_negative'] = self._create_pairwise_confidence_charts(reference_group, outcome=0)
         visualizations['confidence_dist_positive'] = self._create_pairwise_confidence_charts(reference_group, outcome=1)
+        visualizations['calibration_curve_overall'] = self._create_calibration_chart(
+            self.y_true,
+            self.y_prob,
+            title='Overall Calibration Curve',
+            accent_color='#2563eb',
+        )
+        visualizations['calibration_curve_by_group'] = self._create_group_calibration_charts()
 
         return visualizations
+
+    def _compute_calibration_bins(self, y_true, y_prob, max_bins=10):
+        y_true = np.asarray(y_true, dtype=float)
+        y_prob = np.asarray(y_prob, dtype=float)
+
+        if len(y_true) == 0:
+            return pd.DataFrame(columns=["mean_pred", "frac_pos", "count"])
+
+        n_bins = min(max_bins, max(4, len(y_true) // 20)) if len(y_true) >= 20 else min(4, len(y_true))
+        n_bins = max(2, n_bins)
+
+        try:
+            quantiles = np.linspace(0.0, 1.0, n_bins + 1)
+            bin_edges = np.unique(np.quantile(y_prob, quantiles))
+        except Exception:
+            bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
+
+        if len(bin_edges) < 3:
+            bin_edges = np.linspace(0.0, 1.0, min(5, max(3, len(y_true) + 1)))
+
+        rows = []
+        for idx in range(len(bin_edges) - 1):
+            left = bin_edges[idx]
+            right = bin_edges[idx + 1]
+            if idx == len(bin_edges) - 2:
+                mask = (y_prob >= left) & (y_prob <= right)
+            else:
+                mask = (y_prob >= left) & (y_prob < right)
+
+            if not np.any(mask):
+                continue
+
+            rows.append({
+                "mean_pred": float(np.mean(y_prob[mask])),
+                "frac_pos": float(np.mean(y_true[mask])),
+                "count": int(np.sum(mask)),
+            })
+
+        return pd.DataFrame(rows)
+
+    def _create_calibration_chart(self, y_true, y_prob, title, accent_color="#2563eb"):
+        calibration_df = self._compute_calibration_bins(y_true, y_prob)
+        if calibration_df.empty:
+            fig, ax = plt.subplots(figsize=(8, 5))
+            ax.text(0.5, 0.5, "Not enough data for calibration curve", ha="center", va="center", fontsize=13)
+            ax.axis("off")
+            chart = self._fig_to_base64(fig)
+            plt.close(fig)
+            return chart
+
+        brier = brier_score_loss(y_true, y_prob) if len(y_true) > 0 else np.nan
+        fig = plt.figure(figsize=(9.5, 7.0))
+        gs = fig.add_gridspec(2, 1, height_ratios=[3.2, 1.0], hspace=0.12)
+        ax_curve = fig.add_subplot(gs[0])
+        ax_hist = fig.add_subplot(gs[1], sharex=ax_curve)
+
+        ax_curve.plot([0, 1], [0, 1], linestyle="--", color="#64748b", linewidth=2, label="Perfect calibration")
+        ax_curve.plot(
+            calibration_df["mean_pred"],
+            calibration_df["frac_pos"],
+            marker="o",
+            markersize=7,
+            linewidth=2.5,
+            color=accent_color,
+            label="Observed calibration",
+        )
+        ax_curve.fill_between(
+            calibration_df["mean_pred"],
+            calibration_df["mean_pred"],
+            calibration_df["frac_pos"],
+            color=accent_color,
+            alpha=0.12,
+        )
+        ax_curve.set_xlim(0, 1)
+        ax_curve.set_ylim(0, 1)
+        ax_curve.set_ylabel("Observed Positive Rate", fontsize=11, fontweight="bold")
+        ax_curve.set_title(title, fontsize=14, fontweight="bold", pad=12)
+        ax_curve.grid(alpha=0.25, linestyle="--")
+        ax_curve.legend(loc="lower right", fontsize=9)
+        ax_curve.text(
+            0.02,
+            0.97,
+            f"Brier: {brier:.4f}\nBins: {len(calibration_df)}",
+            transform=ax_curve.transAxes,
+            ha="left",
+            va="top",
+            fontsize=9.5,
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#1f2937", alpha=0.92),
+        )
+
+        hist_bins = np.linspace(0, 1, 11)
+        ax_hist.hist(y_prob, bins=hist_bins, color=accent_color, alpha=0.75, edgecolor="white")
+        ax_hist.set_ylabel("Count", fontsize=10, fontweight="bold")
+        ax_hist.set_xlabel("Predicted Probability", fontsize=11, fontweight="bold")
+        ax_hist.grid(alpha=0.2, linestyle="--", axis="y")
+
+        plt.tight_layout()
+        chart = self._fig_to_base64(fig)
+        plt.close(fig)
+        return chart
+
+    def _create_group_calibration_charts(self):
+        charts = {}
+        for group in self.groups:
+            mask = self.protected == group
+            if np.sum(mask) < 8:
+                continue
+            charts[str(group)] = self._create_calibration_chart(
+                self.y_true[mask],
+                self.y_prob[mask],
+                title=f'Calibration Curve: {group}',
+                accent_color='#d97706',
+            )
+        return charts
 
     def _create_pairwise_confidence_charts(self, reference_group, outcome):
         """Create pairwise confidence distribution comparison charts
@@ -905,6 +1070,20 @@ class EnhancedFairnessAuditor:
                     "fairness_meaning": "Summarizes multiple fairness gaps into one bounded score for quick comparison.",
                     "example": "Fairness Score = 0.18 means the model has moderate overall unfairness across the included disparity metrics."
                 },
+                CORE_DISPARITIES_DISPLAY_NAME: {
+                    "formula": "sqrt(sum(core_gap_i²)) across TPR, FPR, FNR, Accuracy, Brier, Precision, TNR, AUROC, Error Rate, and Error Asymmetry gaps",
+                    "layman": "A single number that captures the combined size of all the main group-gap metrics at once.",
+                    "ideal": "0.0 - no core group-gap disparities",
+                    "fairness_meaning": "Unlike the top-line fairness score, this focuses only on the core group gaps and penalizes cases where several of them are elevated together.",
+                    "example": "Core Disparities = 0.40 means the model carries a meaningful combined burden across the core fairness gaps even if no single gap is extreme."
+                },
+                "Worst-case disparity (L∞)": {
+                    "formula": "max(core_gap_i) across the same core gap set",
+                    "layman": "The single worst core fairness gap the model has.",
+                    "ideal": "0.0 - no core group-gap disparities",
+                    "fairness_meaning": "Useful when you want to know the most severe individual fairness problem, even if the rest of the profile looks better.",
+                    "example": "Worst-case disparity (L∞) = 0.18 means at least one core fairness gap is 18 percentage points."
+                },
                 "EOD (Equal Opportunity Difference)": {
                     "formula": "TPR(Group A) - TPR(Group B)",
                     "layman": "Among patients who actually have the disease, do both groups get detected equally?",
@@ -1010,12 +1189,20 @@ class EnhancedFairnessAuditor:
             "comprehensive_summary": comprehensive_summary,
             "visualizations": visualizations,
             "metric_glossary": self._get_metric_glossary(),
-            "risk_assessment": {"level": risk_level, "color": risk_color, "score": float(fairness_score)}
+            "risk_assessment": {
+                "level": risk_level,
+                "color": risk_color,
+                "score": float(fairness_score),
+                "overall_disparity_l2": float(norms["Overall disparity (L2)"]),
+            }
         }
 
 
 class DashboardDebiasedComparison:
     COMPARE_ROW_TYPE = "metric"
+    FAIRNESS_TIE_THRESHOLD = 0.001
+    SIGNIFICANCE_BOOTSTRAP_RESAMPLES = 2000
+    SIGNIFICANCE_BOOTSTRAP_SEED = 42
     GENERAL_CHART_METRIC_IDS = [
         "overall_accuracy",
         "overall_precision",
@@ -1026,15 +1213,16 @@ class DashboardDebiasedComparison:
     ]
     FAIRNESS_CHART_METRIC_IDS = [
         "fairness_score",
+        "overall_disparity_l2",
         "tpr_gap",
         "fpr_gap",
         "accuracy_gap",
         "error_rate_gap",
-        "max_eod",
         "max_aaod",
     ]
     SNAPSHOT_METRIC_IDS = [
         "fairness_score",
+        "overall_disparity_l2",
         "overall_accuracy",
         "overall_auc",
         "accuracy_gap",
@@ -1197,25 +1385,17 @@ class DashboardDebiasedComparison:
         gaps = {
             "tpr_gap": float(audit_table["recall_tpr"].max() - audit_table["recall_tpr"].min()),
             "fpr_gap": float(audit_table["fpr"].max() - audit_table["fpr"].min()),
+            "fnr_gap": float(audit_table["fnr"].max() - audit_table["fnr"].min()),
             "accuracy_gap": float(audit_table["accuracy"].max() - audit_table["accuracy"].min()),
             "calibration_gap_brier": float(audit_table["brier"].max() - audit_table["brier"].min()),
             "precision_gap": float(audit_table["precision"].max() - audit_table["precision"].min()),
-            "fnr_gap": float(audit_table["fnr"].max() - audit_table["fnr"].min()),
             "tnr_gap": float(audit_table["tnr"].max() - audit_table["tnr"].min()),
             "auc_gap": float(audit_table["auc"].max() - audit_table["auc"].min()),
             "error_rate_gap": float(audit_table["error_rate"].max() - audit_table["error_rate"].min()),
             "error_asymmetry_gap": float(audit_table["error_asymmetry"].max() - audit_table["error_asymmetry"].min()),
         }
 
-        gap_array = np.array(
-            [
-                gaps["tpr_gap"],
-                gaps["fpr_gap"],
-                gaps["accuracy_gap"],
-                gaps["calibration_gap_brier"],
-            ],
-            dtype=float,
-        )
+        gap_array = np.array([gaps[metric_id] for metric_id in COMPARISON_CORE_GAP_IDS], dtype=float)
         norms = {
             "worst_case_disparity_linf": float(np.nanmax(gap_array)),
             "overall_disparity_l2": float(np.sqrt(np.nansum(gap_array ** 2))),
@@ -1526,23 +1706,218 @@ class DashboardDebiasedComparison:
 
         if improved >= 2 and degraded == 0:
             return "Improved"
+        if improved == 0 and degraded == 0:
+            return "Unchanged"
         if degraded >= 2 and improved == 0:
             return "Worsened"
         return "Mixed"
+
+    def _mcnemar_exact_p_value(self, y_true, baseline_pred, debiased_pred):
+        baseline_correct = baseline_pred == y_true
+        debiased_correct = debiased_pred == y_true
+
+        baseline_only_correct = int(np.sum(baseline_correct & ~debiased_correct))
+        debiased_only_correct = int(np.sum(~baseline_correct & debiased_correct))
+        discordant = baseline_only_correct + debiased_only_correct
+
+        if discordant == 0:
+            return {
+                "baseline_only_correct": baseline_only_correct,
+                "debiased_only_correct": debiased_only_correct,
+                "p_value": 1.0,
+            }
+
+        smaller_tail = min(baseline_only_correct, debiased_only_correct)
+        tail_prob = sum(comb(discordant, idx) for idx in range(smaller_tail + 1)) / (2 ** discordant)
+        return {
+            "baseline_only_correct": baseline_only_correct,
+            "debiased_only_correct": debiased_only_correct,
+            "p_value": float(min(1.0, 2.0 * tail_prob)),
+        }
+
+    def _paired_bootstrap_differences(self, metric_id, y_true, baseline_scores, debiased_scores):
+        if len(y_true) == 0:
+            return np.array([], dtype=float)
+
+        rng = np.random.default_rng(self.SIGNIFICANCE_BOOTSTRAP_SEED)
+        n = len(y_true)
+        diffs = []
+
+        for _ in range(self.SIGNIFICANCE_BOOTSTRAP_RESAMPLES):
+            sample_idx = rng.integers(0, n, size=n)
+            y_sample = y_true[sample_idx]
+
+            if metric_id == "overall_auc":
+                if len(np.unique(y_sample)) < 2:
+                    continue
+                baseline_value = roc_auc_score(y_sample, baseline_scores[sample_idx])
+                debiased_value = roc_auc_score(y_sample, debiased_scores[sample_idx])
+            elif metric_id == "overall_brier":
+                baseline_value = brier_score_loss(y_sample, baseline_scores[sample_idx])
+                debiased_value = brier_score_loss(y_sample, debiased_scores[sample_idx])
+            else:
+                raise KeyError(f"Unsupported bootstrap metric: {metric_id}")
+
+            diffs.append(float(debiased_value - baseline_value))
+
+        return np.asarray(diffs, dtype=float)
+
+    def _bootstrap_p_value(self, diffs):
+        if diffs.size == 0:
+            return None
+
+        lower_tail = (np.sum(diffs <= 0.0) + 1.0) / (diffs.size + 1.0)
+        upper_tail = (np.sum(diffs >= 0.0) + 1.0) / (diffs.size + 1.0)
+        return float(min(1.0, 2.0 * min(lower_tail, upper_tail)))
+
+    def _performance_metric_direction(self, metric_id, baseline_value, debiased_value):
+        if baseline_value is None or debiased_value is None or np.isnan(baseline_value) or np.isnan(debiased_value):
+            return "unavailable"
+
+        if metric_id in {"overall_accuracy", "overall_auc"}:
+            if debiased_value < baseline_value:
+                return "worsened"
+            if debiased_value > baseline_value:
+                return "improved"
+            return "unchanged"
+
+        if metric_id == "overall_brier":
+            if debiased_value > baseline_value:
+                return "worsened"
+            if debiased_value < baseline_value:
+                return "improved"
+            return "unchanged"
+
+        return "unchanged"
+
+    def _performance_metric_status(self, direction, p_value):
+        if direction != "worsened" or p_value is None:
+            return "Not significant"
+        if p_value < 0.05:
+            return "Significant"
+        if p_value < 0.10:
+            return "Marginal"
+        return "Not significant"
+
+    def _build_performance_significance(self, row_lookup):
+        y_true = self.baseline_df["y_true"].to_numpy(dtype=int)
+        baseline_pred = self.baseline_df["y_pred"].to_numpy(dtype=int)
+        debiased_pred = self.debiased_df["y_pred"].to_numpy(dtype=int)
+        baseline_prob = self.baseline_df["y_prob"].to_numpy(dtype=float)
+        debiased_prob = self.debiased_df["y_prob"].to_numpy(dtype=float)
+
+        accuracy_test = self._mcnemar_exact_p_value(y_true, baseline_pred, debiased_pred)
+        auc_diffs = self._paired_bootstrap_differences("overall_auc", y_true, baseline_prob, debiased_prob)
+        brier_diffs = self._paired_bootstrap_differences("overall_brier", y_true, baseline_prob, debiased_prob)
+
+        p_values = {
+            "overall_accuracy": accuracy_test["p_value"],
+            "overall_auc": self._bootstrap_p_value(auc_diffs),
+            "overall_brier": self._bootstrap_p_value(brier_diffs),
+        }
+
+        metrics = []
+        for metric_id in ["overall_accuracy", "overall_auc", "overall_brier"]:
+            label = COMPARISON_METRIC_DEFINITIONS[metric_id][0]
+            baseline_value = row_lookup[metric_id]["baseline_value"]
+            debiased_value = row_lookup[metric_id]["debiased_value"]
+            delta = None if baseline_value is None or debiased_value is None else float(debiased_value - baseline_value)
+            direction = self._performance_metric_direction(metric_id, baseline_value, debiased_value)
+            p_value = p_values[metric_id]
+            metrics.append(
+                {
+                    "metric_id": metric_id,
+                    "label": label,
+                    "baseline_value": baseline_value,
+                    "debiased_value": debiased_value,
+                    "delta": delta,
+                    "p_value": p_value,
+                    "direction": direction,
+                    "status": self._performance_metric_status(direction, p_value),
+                }
+            )
+
+        improved_count = sum(1 for metric in metrics if metric["direction"] == "improved")
+        worsened_count = sum(1 for metric in metrics if metric["direction"] == "worsened")
+
+        accuracy_drop = max(0.0, (row_lookup["overall_accuracy"]["baseline_value"] or 0.0) - (row_lookup["overall_accuracy"]["debiased_value"] or 0.0))
+        auc_drop = max(0.0, (row_lookup["overall_auc"]["baseline_value"] or 0.0) - (row_lookup["overall_auc"]["debiased_value"] or 0.0))
+        brier_increase = max(0.0, (row_lookup["overall_brier"]["debiased_value"] or 0.0) - (row_lookup["overall_brier"]["baseline_value"] or 0.0))
+        utility_drop_score = float(np.mean([accuracy_drop, auc_drop, brier_increase]))
+        max_drop = float(max(accuracy_drop, auc_drop, brier_increase))
+
+        worsened_significant = sum(
+            1
+            for metric in metrics
+            if metric["direction"] == "worsened" and metric["p_value"] is not None and metric["p_value"] < 0.05
+        )
+        worsened_marginal = any(
+            metric["direction"] == "worsened" and metric["p_value"] is not None and metric["p_value"] < 0.10
+            for metric in metrics
+        )
+        severe_effect_size = (max_drop >= 0.05) or (utility_drop_score >= 0.04)
+        marginal_effect_size = (max_drop >= 0.02) or (utility_drop_score >= 0.015)
+        severe = worsened_significant >= 2 and severe_effect_size
+
+        if improved_count >= 2 and worsened_count == 0:
+            category = "Improved"
+            headline = "Overall performance increases as well."
+        elif severe:
+            category = "Severe"
+            headline = "Overall performance drop is severe."
+        elif worsened_marginal and marginal_effect_size:
+            category = "Marginal"
+            headline = "Overall performance shows a marginal tradeoff."
+        else:
+            category = "Insignificant"
+            headline = "Overall performance drop is statistically insignificant."
+
+        if category == "Improved":
+            improved_labels = [metric["label"] for metric in metrics if metric["direction"] == "improved"]
+            details = f"The core utility metrics trend upward overall across {', '.join(improved_labels)}."
+        else:
+            worsened_labels = [
+                metric["label"]
+                for metric in metrics
+                if metric["direction"] == "worsened" and metric["status"] in {"Significant", "Marginal"}
+            ]
+            if worsened_labels:
+                detail_prefix = ", ".join(worsened_labels)
+                details = f"Based on paired tests for Accuracy, AUROC, and Brier with effect-size gating. Worsening is supported for {detail_prefix}."
+            else:
+                details = "Based on paired tests for Accuracy, AUROC, and Brier with effect-size gating. None of the core overall performance drops is statistically convincing."
+
+        return {
+            "category": category,
+            "headline": headline,
+            "details": details,
+            "metrics": metrics,
+            "utility_drop_score": utility_drop_score,
+            "max_drop": max_drop,
+            "override_fairness": False,
+            "accuracy_drop": accuracy_drop,
+            "auc_drop": auc_drop,
+            "brier_increase": brier_increase,
+            "mcnemar": accuracy_test,
+        }
 
     def _build_summary(self, general_rows, fairness_rows, baseline_eval, debiased_eval):
         row_lookup = self._build_metric_lookup(general_rows + fairness_rows)
         baseline_fairness = row_lookup["fairness_score"]["baseline_value"]
         debiased_fairness = row_lookup["fairness_score"]["debiased_value"]
         fairness_delta = None if baseline_fairness is None or debiased_fairness is None else float(debiased_fairness - baseline_fairness)
+        baseline_l2 = row_lookup["overall_disparity_l2"]["baseline_value"]
+        debiased_l2 = row_lookup["overall_disparity_l2"]["debiased_value"]
+        l2_delta = None if baseline_l2 is None or debiased_l2 is None else float(debiased_l2 - baseline_l2)
 
-        if fairness_delta is None or abs(fairness_delta) < 0.001:
-            fairness_winner = "Tie"
-        elif fairness_delta < 0:
-            fairness_winner = "Debiased"
+        if l2_delta is None or abs(l2_delta) < self.FAIRNESS_TIE_THRESHOLD:
+            l2_change = "⚪ No Change"
+        elif l2_delta < 0:
+            l2_change = "✅ Improved"
         else:
-            fairness_winner = "Baseline"
+            l2_change = "❌ Degraded"
 
+        performance_significance = self._build_performance_significance(row_lookup)
         utility_verdict = self._determine_utility_verdict(row_lookup)
         general_counts = self._count_changes(general_rows)
         fairness_counts = self._count_changes(fairness_rows)
@@ -1558,29 +1933,124 @@ class DashboardDebiasedComparison:
             if biggest_regression else "No fairness regressions were detected."
         )
 
-        if fairness_winner == "Debiased":
-            fairness_verdict = "Debiased model is fairer overall."
-        elif fairness_winner == "Baseline":
-            fairness_verdict = "Baseline model remains fairer overall."
+        fairness_score_trend = "tied"
+        if fairness_delta is not None and abs(fairness_delta) >= self.FAIRNESS_TIE_THRESHOLD:
+            fairness_score_trend = "improved" if fairness_delta < 0 else "worsened"
+
+        l2_trend = "tied"
+        if l2_delta is not None and abs(l2_delta) >= self.FAIRNESS_TIE_THRESHOLD:
+            l2_trend = "improved" if l2_delta < 0 else "worsened"
+
+        total_changed = fairness_counts["improved"] + fairness_counts["degraded"]
+        fairness_consensus_block = (
+            total_changed >= 3
+            and total_changed > 0
+            and (fairness_counts["degraded"] / total_changed) >= 0.70
+        )
+
+        if fairness_score_trend == "worsened" or l2_trend == "worsened":
+            fairness_status = "Worsened"
+        elif fairness_score_trend == "improved" and l2_trend == "improved" and not fairness_consensus_block:
+            fairness_status = "Improved"
+        elif fairness_score_trend == "tied" and l2_trend == "tied":
+            fairness_status = "Tied"
         else:
-            fairness_verdict = "The two models are tied on fairness score."
+            fairness_status = "Mixed"
+
+        if fairness_status == "Improved":
+            fairness_winner = "Debiased"
+        elif fairness_status == "Worsened":
+            fairness_winner = "Baseline"
+        else:
+            fairness_winner = "Tie"
+
+        fairness_gain_raw = max(0.0, (baseline_fairness or 0.0) - (debiased_fairness or 0.0))
+        if baseline_l2 is None or debiased_l2 is None or np.isnan(baseline_l2) or np.isnan(debiased_l2):
+            l2_gain_norm = 0.0
+        else:
+            l2_gain_norm = max(0.0, baseline_l2 - debiased_l2) / COMPARISON_CORE_GAP_NORMALIZER_L2
+        fairness_gain_score = float(np.mean([fairness_gain_raw, l2_gain_norm]))
+
+        performance_drop_score = performance_significance["utility_drop_score"]
+        override_fairness = (
+            performance_significance["category"] == "Severe"
+            and performance_drop_score >= max(0.03, 2.0 * fairness_gain_score)
+        )
+        performance_significance["override_fairness"] = bool(override_fairness)
+        performance_significance["fairness_gain_score"] = fairness_gain_score
+        performance_significance["performance_drop_score"] = performance_drop_score
+
+        if fairness_status == "Worsened":
+            fairness_verdict = "Worsened overall"
+            verdict_context = "Fairness worsened, so the overall verdict stays negative regardless of overall performance gains."
+        elif fairness_status == "Improved":
+            if performance_significance["category"] == "Severe" and performance_significance["override_fairness"]:
+                fairness_verdict = "Worsened overall"
+                verdict_context = "Fairness improved, but the overall performance drop is extreme enough to outweigh that gain."
+            elif performance_significance["category"] == "Marginal":
+                fairness_verdict = "Fairer overall with a marginal performance tradeoff"
+                verdict_context = "Fairness improved, and the measured performance harm looks real but not severe."
+            else:
+                fairness_verdict = "Fairer overall"
+                verdict_context = "Fairness improved, and no severe overall performance drop was detected."
+        elif fairness_status == "Mixed":
+            if performance_significance["category"] == "Severe" and utility_verdict == "Worsened":
+                fairness_verdict = "Worsened overall"
+                verdict_context = "Fairness signals are mixed, and the overall performance drop is severe."
+            elif utility_verdict == "Improved":
+                fairness_verdict = "Mixed fairness signals, overall performance improved"
+                verdict_context = "Fairness signals are mixed, but overall performance improved."
+            elif utility_verdict == "Worsened":
+                fairness_verdict = "Mixed fairness signals, overall performance worsened"
+                verdict_context = "Fairness signals are mixed, and overall performance declined."
+            else:
+                fairness_verdict = "Mixed fairness signals"
+                verdict_context = "Fairness signals are mixed and overall performance changes are not decisive."
+        else:
+            if performance_significance["category"] == "Severe" and utility_verdict == "Worsened":
+                fairness_verdict = "Fairness unchanged, but overall performance worsened"
+                verdict_context = "Fairness is effectively tied, so the severe overall performance decline decides the outcome."
+            elif utility_verdict == "Improved":
+                fairness_verdict = "Fairness unchanged, overall performance improved"
+                verdict_context = "Fairness is tied and the overall performance direction is favorable."
+            else:
+                fairness_verdict = "Effectively unchanged"
+                verdict_context = "Neither fairness nor overall performance moved enough to change the overall judgment."
+
+        if l2_change == "✅ Improved":
+            l2_verdict = f"{CORE_DISPARITIES_DISPLAY_NAME} also improved."
+        elif l2_change == "❌ Degraded":
+            l2_verdict = f"{CORE_DISPARITIES_DISPLAY_NAME} worsened despite the score trend."
+        else:
+            l2_verdict = f"{CORE_DISPARITIES_DISPLAY_NAME} is effectively unchanged."
 
         concentrated_bias = self._describe_remaining_bias(debiased_eval["metric_bundle"])
         narrative = (
-            f"{fairness_verdict} Fairness Score moves from {self._format_value(baseline_fairness)} to "
-            f"{self._format_value(debiased_fairness)}. Biggest fairness improvement: {improvement_text} "
+            f"{fairness_verdict}. Fairness Score moves from {self._format_value(baseline_fairness)} to "
+            f"{self._format_value(debiased_fairness)}. {CORE_DISPARITIES_DISPLAY_NAME} moves from "
+            f"{self._format_value(baseline_l2)} to {self._format_value(debiased_l2)}. {l2_verdict} "
+            f"Biggest fairness improvement: {improvement_text} "
             f"Biggest fairness regression: {regression_text} Remaining disparities in the debiased model are "
-            f"most concentrated in {concentrated_bias}. Utility verdict based on accuracy, AUROC, and Brier score: "
-            f"{utility_verdict.lower()}."
+            f"most concentrated in {concentrated_bias}. {performance_significance['headline']} "
+            f"{performance_significance['details']} Severity also accounts for effect size (≥5% max drop or ≥4% average). "
+            f"Final verdict: {fairness_verdict}. {verdict_context}"
         )
 
         return {
             "baseline_fairness_score": baseline_fairness,
             "debiased_fairness_score": debiased_fairness,
             "fairness_score_delta": fairness_delta,
+            "baseline_overall_disparity_l2": baseline_l2,
+            "debiased_overall_disparity_l2": debiased_l2,
+            "overall_disparity_l2_delta": l2_delta,
+            "overall_disparity_l2_change": l2_change,
             "fairness_winner": fairness_winner,
+            "fairness_status": fairness_status,
+            "fairness_consensus_block": fairness_consensus_block,
             "fairness_verdict": fairness_verdict,
+            "verdict_context": verdict_context,
             "utility_verdict": utility_verdict,
+            "performance_significance": performance_significance,
             "general_counts": general_counts,
             "fairness_counts": fairness_counts,
             "biggest_fairness_improvement": biggest_improvement,
@@ -1589,7 +2059,7 @@ class DashboardDebiasedComparison:
         }
 
     def _metric_glossary(self):
-        glossary = {GENERAL_CATEGORY: {}, FAIRNESS_CATEGORY: {}}
+        glossary = {GENERAL_CATEGORY: {}, FAIRNESS_CATEGORY: {}, COMPARISON_SUMMARY_CATEGORY: {}}
         for metric_id, (display_name, category, direction, definition) in COMPARISON_METRIC_DEFINITIONS.items():
             if direction == "higher":
                 ideal = "Higher is better"
@@ -1603,6 +2073,21 @@ class DashboardDebiasedComparison:
                 "ideal": ideal,
                 "formula": metric_id,
             }
+
+        glossary[COMPARISON_SUMMARY_CATEGORY]["Performance Significance"] = {
+            "formula": "Exact McNemar test for Accuracy, paired bootstrap for AUROC and Brier",
+            "layman": "Shows whether the overall performance drop is statistically reliable on the three core utility metrics only: Accuracy, AUROC, and Brier, with effect-size gating.",
+            "ideal": "Insignificant or Marginal rather than Severe, unless fairness gains clearly justify the tradeoff",
+            "fairness_meaning": "Insignificant means the drop is not convincingly supported. Marginal means at least one core metric shows a weaker but real warning and meets a small practical threshold. Severe is reserved for broad, statistically reliable harm across the core utility metrics with a meaningful effect size. If those core metrics improve overall, the card switches to a simple improvement message instead.",
+            "example": "A Severe label means multiple core utility metrics worsened with strong paired evidence and at least a ~5% max drop (or ~4% average). Fairness gains are overridden only when the performance drop is at least 2x the fairness gain and at least 3%."
+        }
+        glossary[COMPARISON_SUMMARY_CATEGORY]["Verdict"] = {
+            "formula": "Fairness-first decision rule",
+            "layman": "The final comparison judgment always prioritizes fairness first. If fairness worsens, the overall verdict stays negative even if overall performance improves.",
+            "ideal": "Fairness improves without triggering a severe overall performance override",
+            "fairness_meaning": "Performance only overrides a fairness gain when the drop is both statistically reliable and extreme relative to the fairness improvement.",
+            "example": "If fairness improves and performance significance is only Marginal, the verdict remains positive with an explicit tradeoff note."
+        }
         return glossary
 
     def _fig_to_base64(self, fig):
@@ -1670,8 +2155,8 @@ class DashboardDebiasedComparison:
 
         fairness_top_cards = {
             "fairness_score": row_lookup["fairness_score"],
-            "worst_case_disparity": row_lookup["worst_case_disparity_linf"],
             "overall_disparity": row_lookup["overall_disparity_l2"],
+            "worst_case_disparity": row_lookup["worst_case_disparity_linf"],
             "biggest_improvement": summary["biggest_fairness_improvement"],
             "biggest_regression": summary["biggest_fairness_regression"],
         }
