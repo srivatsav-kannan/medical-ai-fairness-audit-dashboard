@@ -2,7 +2,11 @@
 
 Medical AI Fairness Auditor is a Flask dashboard for auditing subgroup fairness in binary medical AI model predictions. It supports both single-model audits and baseline-vs-debiased comparisons from CSV files.
 
-The app was built for the research project **A Framework for Fairness Auditing and Feature-Based Adversarial Debiasing in Medical AI**. The research code and experiment artifacts live in a separate repository; this repository is the interactive web dashboard.
+The app was built for the research project **A Framework for Fairness Auditing
+and Feature-Based Adversarial Debiasing in Medical AI**. The canonical
+[research code, results, and reproducibility record](https://github.com/srivatsav-kannan/medical-ai-fairness-audit-debiasing)
+live in a separate repository; this repository is only the interactive web
+dashboard.
 
 ## Features
 
@@ -38,6 +42,9 @@ The app runs on:
 ```text
 http://localhost:5000
 ```
+
+Hosted dashboard:
+[medical-ai-fairness-audit-dashboard.onrender.com](https://medical-ai-fairness-audit-dashboard.onrender.com/)
 
 To use a different port:
 
